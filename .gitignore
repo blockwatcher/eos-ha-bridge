@@ -12,3 +12,9 @@ override-state.json
 energy-override.json
 energy-override.done.json
 eos-steuerung-pause
+
+# Importdateien fuer EOS und optionaler Zaehler-Versatz
+eos-import/
+offsets.json
+tibber-state.json
+ev-ziel-state.json

@@ -1,0 +1,13 @@
+[Unit]
+Description=PV-Prognose aus open-meteo nach EOS (Timer)
+
+# Bewusst KEIN Requires= auf den EOS-Dienst: systemd stoppt den Timer dann beim
+# EOS-Neustart mit und startet ihn nicht wieder. Er steht weiter auf "enabled".
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1h
+Unit=eos-pvforecast.service
+
+[Install]
+WantedBy=timers.target

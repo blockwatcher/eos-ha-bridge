@@ -6,7 +6,7 @@ Der Code läuft seit dem 1. November 2026 scharf an einer Anlage. Er ist auf die
 
 ## Stand
 
-Veröffentlicht ist der Teil, der vom Plan zur Hardware führt:
+Vom Plan zur Hardware:
 
 | Datei | Zweck | Takt |
 |---|---|---|
@@ -14,7 +14,17 @@ Veröffentlicht ist der Teil, der vom Plan zur Hardware führt:
 | `ev_executor.py` | setzt den EOS-Plan an der go-e um (`frc`, `amp`), dazu Nachhol-Regel und Ladeaufträge | 5 min |
 | `override_executor.py` | prüft Absichten eines Agenten, setzt sie als EOS-Randbedingung mit Verfallszeit und nimmt sie zurück | 1 min |
 
-Noch nicht veröffentlicht sind die Zubringer nach EOS (Strompreise, PV-Prognose, Ladestände, Mindestladestand nach Fahrtag), die Rückmeldung des Plans nach Home Assistant und der Health-Check. Sie folgen, sobald sie von den Anlagendaten getrennt sind.
+Hinein nach EOS und zurück nach Home Assistant ([docs/zubringer.md](docs/zubringer.md)):
+
+| Datei | Zweck | Takt |
+|---|---|---|
+| `tibber_to_eos.py` | Tibber-Preise aus Home Assistant, verlängert bis +30 h mit einer Preisprognose | stündlich |
+| `openmeteo_pv_to_eos.py` | PV-Prognose aus open-meteo, lokal modelliert | stündlich |
+| `pv_calibration.py` | misst den Modellfehler der PV-Prognose gegen die Erzeugung | von Hand |
+| `ha_to_eos.py` | Ladestände und Zählerstände | 5 min |
+| `eos_plan_to_ha.py` | der Plan als Sensoren für ein Dashboard | 5 min |
+
+Noch nicht veröffentlicht sind der Mindestladestand des Autos nach Fahrtag und Preis, die Abfrage des Auto-Ladestands und der Health-Check. Sie folgen, sobald sie von den Anlagendaten getrennt sind.
 
 ## Die Anlage, an der es läuft
 
@@ -27,11 +37,13 @@ Noch nicht veröffentlicht sind die Zubringer nach EOS (Strompreise, PV-Prognose
 ## Aufbau
 
 ```
- Preise, PV-Prognose, Ladestände ──►  EOS  ──►  Plan (/v1/energy-management/plan)
-                                       ▲                 │
-                  Randbedingung mit    │                 ├──► battery_executor ──► HA ──► E3DC
-                  Verfallszeit         │                 └──► ev_executor ──────► HA ──► go-e
-                                       │                             ▲
+ tibber_to_eos ───────┐
+ openmeteo_pv_to_eos ─┼──────────►  EOS  ──►  Plan (/v1/energy-management/plan)
+ ha_to_eos ───────────┘              ▲                 │
+                                     │                 ├──► eos_plan_to_ha ────► HA (Dashboard)
+                  Randbedingung mit  │                 ├──► battery_executor ──► HA ──► E3DC
+                  Verfallszeit       │                 └──► ev_executor ──────► HA ──► go-e
+                                     │                             ▲
  Agent ──► Absicht (JSON) ──► override_executor ── geprüfter Ladeauftrag
 ```
 
@@ -48,7 +60,7 @@ EOS rechnet nur. Jedes Skript macht genau eine Sache, läuft als systemd-Timer u
 
 ## Einrichten
 
-Voraussetzung ist Python ab 3.10, sonst nichts; die Skripte kommen mit der Standardbibliothek aus.
+Voraussetzung ist Python ab 3.10. Die Skripte kommen mit der Standardbibliothek aus; nur `pv_calibration.py` braucht `psycopg2`.
 
 ```sh
 git clone https://github.com/blockwatcher/eos-ha-bridge.git /opt/eos-ha-bridge
@@ -69,7 +81,8 @@ Dann die Units aus `systemd/` nach `/etc/systemd/system/` kopieren, Benutzer und
 
 ```sh
 systemctl daemon-reload
-systemctl enable --now eos-battery-executor.timer eos-ev-executor.timer eos-override.timer
+systemctl enable --now eos-prices.timer eos-pvforecast.timer eos-measurements.timer \
+    eos-plan-to-ha.timer eos-battery-executor.timer eos-ev-executor.timer eos-override.timer
 ```
 
 Jeder Lauf hängt eine Zeile an `battery-executor.jsonl`, `ev-executor.jsonl` bzw. `override.jsonl` an: Ist-Zustand, Anweisung aus dem Plan, Soll und Begründung. Diese Protokolle ein paar Wochen ansehen und erst dann in `.env` scharfschalten.

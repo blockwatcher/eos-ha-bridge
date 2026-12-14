@@ -1,0 +1,11 @@
+[Unit]
+Description=PV-Prognose aus open-meteo nach EOS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Benutzer und Pfade an die eigene Installation anpassen.
+User=eos
+EnvironmentFile=/opt/eos-ha-bridge/.env
+ExecStart=/usr/bin/python3 /opt/eos-ha-bridge/openmeteo_pv_to_eos.py
