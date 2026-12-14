@@ -1,0 +1,11 @@
+[Unit]
+Description=Ladestand des Autos aus der Tibber Data API nach Home Assistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Benutzer und Pfade an die eigene Installation anpassen.
+User=eos
+EnvironmentFile=/opt/eos-ha-bridge/.env
+ExecStart=/usr/bin/python3 /opt/eos-ha-bridge/tibber_ev_to_ha.py

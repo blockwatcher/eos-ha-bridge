@@ -28,11 +28,12 @@ Fahrmuster des Autos und Aufsicht ([docs/fahrtag.md](docs/fahrtag.md), [docs/hea
 
 | Datei | Zweck | Takt |
 |---|---|---|
+| `tibber_ev_to_ha.py` | Ladestand des Autos aus der Tibber Data API als Sensoren ([docs/auto-ladestand.md](docs/auto-ladestand.md)) | 10 min |
 | `fahrtag_to_ha.py` | Schulferien und „fährt das Auto heute/morgen?“ als Sensoren | stündlich |
 | `min_soc_to_eos.py` | Mindestladestand des Autos nach Fahrtag, Wochenende und Preislage | 30 min |
 | `eos_health_check.py` | prüft die ganze Kette und meldet nur Zustandswechsel | 15 min |
 
-Noch nicht veröffentlicht ist die Abfrage des Auto-Ladestands über die Tibber Data API.
+Nicht Teil des Repos sind die anlagenspezifischen Auswertungen und das Dashboard.
 
 ## Die Anlage, an der es läuft
 
@@ -90,7 +91,7 @@ Dann die Units aus `systemd/` nach `/etc/systemd/system/` kopieren, Benutzer und
 ```sh
 systemctl daemon-reload
 systemctl enable --now eos-prices.timer eos-pvforecast.timer eos-measurements.timer \
-    eos-plan-to-ha.timer eos-driveday.timer eos-minsoc.timer eos-health-check.timer \
+    eos-plan-to-ha.timer eos-ev-soc.timer eos-driveday.timer eos-minsoc.timer eos-health-check.timer \
     eos-battery-executor.timer eos-ev-executor.timer eos-override.timer
 ```
 

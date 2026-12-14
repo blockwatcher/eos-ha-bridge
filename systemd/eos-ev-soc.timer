@@ -1,0 +1,10 @@
+[Unit]
+Description=Ladestand des Autos alle 10 Minuten holen
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=10min
+Unit=eos-ev-soc.service
+
+[Install]
+WantedBy=timers.target

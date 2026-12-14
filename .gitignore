@@ -22,3 +22,7 @@ ev-preisreferenz.json
 schulferien-cache.json
 ev-ladegrenze-state.json
 health-state.json
+
+# Tibber-Zugang
+.tibber-vehicle-tokens.json
+.tibber-vehicle-tokens.tmp
