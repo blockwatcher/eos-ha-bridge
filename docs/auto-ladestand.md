@@ -53,7 +53,7 @@ EV_SOC_POLLER_UNIT=
 
 - **Nur lesen.** Laden starten oder stoppen, Klima und Position gibt es über diesen Weg nicht. Für EOS reicht das: gesteuert wird an der Wallbox.
 - **Daten kommen nur, wenn das Auto wach war.** Ein geparktes Auto liefert stundenlang nichts Neues. Der Sensor „letztes Fahrzeug-Update“ zeigt, wie alt der Stand ist.
-- **Der Weg hängt an Änderungen bei VW.** Ende Oktober 2026 hat VW die Anmeldung am Portal umgestellt, mehrere Integrationen und evcc waren kurz ausgesperrt, bis ihre Autoren nachgezogen hatten. Mitte November kamen an der Anlage hier gut drei Tage lang keine neuen Daten; das fällt zeitlich mit dem Umzug der Portal-Adresse zusammen.
+- **Der Weg hängt an Änderungen bei VW.** Ende Oktober 2026 hat VW die Anmeldung am Portal umgestellt, mehrere Integrationen und evcc waren kurz ausgesperrt, bis ihre Autoren nachgezogen hatten. Mitte November ist das Portal auf eine neue Adresse umgezogen: An der Anlage hier kamen drei Tage lang keine Daten, bei sauberem Status und ohne eine einzige Fehlermeldung, bis ein Update der Integration das behob. Bleiben die Daten aus, zuerst die Versionshinweise der Integration lesen.
 - **Die Ladegrenze im Auto als Sicherung setzen.** Hinkt der Ladestand beim Laden hinterher, merkt die Steuerung zu spät, dass das Ziel erreicht ist, und lädt weiter. Die Grenze im Auto beendet das Laden unabhängig davon.
 - **VW hat eine offizielle Schnittstelle angekündigt** („Vehicle Data API“, nur lesend, mit Schwerpunkt Laden und Energie). Eine geschlossene Beta ist für Anfang 2027 angekündigt. Bis dahin ist das Portal der einzige Weg, der direkt bei VW ansetzt.
 
