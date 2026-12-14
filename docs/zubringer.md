@@ -94,7 +94,19 @@ So sieht ein Dashboard aus, das aus diesen Entitäten gebaut ist:
 
 ![Beispiel-Dashboard in Home Assistant](bilder/eos-ha-dashboard.png)
 
-Links oben steht, was Speicher und Wallbox gerade tun und warum, mit der Begründung des jeweiligen Executors. In der Mitte die Stundentabelle aus dem Attribut `stunden` von `sensor.eos_plan`: Preis, PV, Netzbezug, Modus und Ladestand für Akku und Auto. Rechts der geplante Verlauf und der Rückblick über 48 Stunden. Die Definition des Dashboards selbst ist nicht Teil des Repos; die Tabelle lässt sich mit einer Markdown-Karte und einer Schleife über das Attribut nachbauen.
+Links oben steht, was Speicher und Wallbox gerade tun und warum, mit der Begründung des jeweiligen Executors. In der Mitte die Stundentabelle aus dem Attribut `stunden` von `sensor.eos_plan`: Preis, PV, Netzbezug, Modus und Ladestand für Akku und Auto. Rechts der geplante Verlauf und der Rückblick über 48 Stunden. Die Definition liegt unter `ha/eos_dashboard.py`. Das Skript gibt die Konfiguration als JSON aus, mit den Entitätsnamen aus der `.env`:
+
+```sh
+set -a; . ./.env; set +a
+ha/eos_dashboard.py --apex > eos-dashboard.json
+```
+
+Einspielen geht ohne weiteres Werkzeug: in Home Assistant ein neues Dashboard anlegen, „Bearbeiten“ → Drei-Punkte-Menü → „Raw-Konfigurationseditor“, den Inhalt der Datei einfügen und speichern. Der Editor erwartet YAML, und JSON ist gültiges YAML.
+
+- `--apex` fügt die beiden Diagramme rechts hinzu. Sie brauchen die HACS-Karte „apexcharts-card“. Ohne die Option bleibt es bei den Verlaufskarten, die Home Assistant mitbringt.
+- `PRICE_ENTITY` ist der Sensor mit dem aktuellen Strompreis in EUR/kWh, bei Tibber der Preissensor des eigenen Anschlusses.
+- Die Stundentabelle ist eine Markdown-Karte mit einer Schleife über das Attribut `stunden`. Die Farbfelder teilen den Tag in das billigste, mittlere und teuerste Drittel.
+- `ha/ws.mjs` ist ein kleiner Helfer, der einen Befehl an die WebSocket-Schnittstelle von Home Assistant schickt (Node ab Version 22). Damit lässt sich das Dashboard auch per Skript einspielen; der Aufruf steht im Kopf von `eos_dashboard.py`.
 
 Das Skript importiert `ev_executor.py` und benutzt dessen Funktionen für den Ladeauftrag, statt die letzte Protokollzeile zu lesen: Beide Timer laufen zur selben Sekunde, die Zeile wäre mal alt, mal neu. Ob die Executoren scharf sind, liest es aus der Umgebung; alle Units müssen deshalb dieselbe `.env` laden.
 

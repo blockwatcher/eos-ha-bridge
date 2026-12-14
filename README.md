@@ -38,6 +38,7 @@ Hinein nach EOS und zurück nach Home Assistant ([docs/zubringer.md](docs/zubrin
 | `pv_calibration.py` | misst den Modellfehler der PV-Prognose gegen die Erzeugung | von Hand |
 | `ha_to_eos.py` | Ladestände und Zählerstände | 5 min |
 | `eos_plan_to_ha.py` | der Plan als Sensoren für ein Dashboard | 5 min |
+| `ha/eos_dashboard.py` | erzeugt das Dashboard aus dem Bild oben | von Hand |
 
 Fahrmuster des Autos und Aufsicht ([docs/fahrtag.md](docs/fahrtag.md), [docs/health-check.md](docs/health-check.md)):
 
