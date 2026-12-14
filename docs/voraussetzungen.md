@@ -17,25 +17,27 @@ EOS steuert selbst nichts. Es bekommt Strompreise, Wetterprognose und Ladeständ
 
 ## Welcher Rechner
 
-Es braucht einen Rechner, der **rund um die Uhr läuft**. Ein Laptop, der zugeklappt wird, scheidet aus: Sobald er schläft, steuert nichts mehr.
+**Ein Raspberry Pi 5 mit 8 GB Arbeitsspeicher reicht für alles.** Das ist ein Rechner in der Größe einer Zigarettenschachtel, der nur wenige Watt braucht. Darauf laufen Home Assistant, EOS und die Skripte nebeneinander.
 
-An der Anlage hier sind es zwei Rechner:
+Wichtig ist, dass der Rechner **rund um die Uhr läuft**. Ein Laptop, der zugeklappt wird, scheidet aus: Sobald er schläft, steuert nichts mehr.
 
-- **Ein Raspberry Pi 5 mit 8 GB Arbeitsspeicher** für die Skripte. Das ist ein Rechner in der Größe einer Zigarettenschachtel, der nur wenige Watt braucht. Darauf läuft Debian 13, das Standard-Betriebssystem für den Raspberry Pi („Raspberry Pi OS“).
-- **Ein kleiner Heimserver** (ein gebrauchter Büro-PC mit dem Betriebssystem Unraid) für Home Assistant und EOS.
-
-**Zwei Rechner sind nicht nötig.** Die Aufteilung ist hier gewachsen. EOS lief vorher monatelang mit auf dem Raspberry Pi; eine Planrechnung dauerte dort rund 35 Sekunden, was bei einem Lauf alle fünf Minuten reicht. Ein einzelner Raspberry Pi 5 mit 8 GB oder ein kleiner Mini-PC genügt für alles zusammen.
-
-Was der Rechner mitbringen sollte:
+Was dazugehört:
 
 | | Empfehlung | Warum |
 |---|---|---|
-| Arbeitsspeicher | 8 GB, wenn EOS und Home Assistant mit darauf laufen | die Skripte allein brauchen kaum etwas |
-| Datenträger | SSD statt SD-Karte | SD-Karten gehen bei Dauerbetrieb kaputt |
+| Arbeitsspeicher | 8 GB | Home Assistant, EOS und eine Datenbank teilen ihn sich |
+| Datenträger | SSD statt SD-Karte | SD-Karten gehen bei Dauerbetrieb kaputt, erst recht mit einer Datenbank |
 | Netzwerk | Kabel statt WLAN | die Steuerung soll nicht am Funk hängen |
-| Betriebssystem | Linux | die Skripte werden über ein Linux-Werkzeug gestartet (siehe unten) |
+| Betriebssystem | Raspberry Pi OS (ein Debian-Linux) | die Skripte werden über ein Linux-Werkzeug gestartet (siehe unten) |
+| Netzteil, Gehäuse mit Kühlung | das Original-Netzteil | ein schwaches Netzteil sorgt für Abstürze, die schwer zu finden sind |
 
-Windows und macOS sind nicht vorgesehen. Die Skripte selbst würden dort laufen, aber das regelmäßige Starten müsste man anders lösen, und beschrieben ist es hier nicht.
+Die Skripte selbst sind genügsam: Jedes läuft ein paar Sekunden und beendet sich wieder. Die Rechenarbeit macht EOS. Eine Planrechnung dauert auf dem Raspberry Pi 5 rund 35 Sekunden, bei einem Lauf alle fünf Minuten ist das genug.
+
+Windows und macOS sind nicht vorgesehen. Die Skripte würden dort laufen, aber das regelmäßige Starten müsste man anders lösen, und beschrieben ist es hier nicht.
+
+### Optional: auf zwei Rechner verteilen
+
+An der Anlage, für die die Skripte entstanden sind, laufen sie auf einem Raspberry Pi 5, während Home Assistant, EOS und die Datenbank auf einem kleinen Heimserver liegen. Das ist gewachsen und nicht nötig; EOS lief vorher monatelang mit auf dem Raspberry Pi. Wer schon einen Server oder ein NAS hat, kann es so machen. Die Skripte brauchen dann nur die Adressen von EOS und Home Assistant in ihrer Einstellungsdatei.
 
 ## Welche Programme
 
@@ -61,7 +63,7 @@ systemctl --version
 
 ### Home Assistant
 
-Home Assistant ist ein freies Programm für die Haussteuerung. Am einfachsten ist die fertige Fassung „Home Assistant OS“ auf einem eigenen kleinen Rechner; es läuft aber auch neben anderem auf einem Server.
+Home Assistant ist ein freies Programm für die Haussteuerung. Damit auf demselben Raspberry Pi auch EOS und die Skripte laufen können, installiert man es als Docker-Container („Home Assistant Container“) auf Raspberry Pi OS. Die fertige Fassung „Home Assistant OS“ ist einfacher einzurichten, aber als geschlossenes System gedacht: Die Skripte aus diesem Repo lassen sich dort nicht ohne Weiteres über systemd betreiben. Wer sie nutzt, nimmt für EOS und die Skripte einen zweiten Rechner.
 
 In Home Assistant müssen die eigenen Geräte eingebunden sein. Dafür gibt es **Integrationen**, das sind Erweiterungen für je einen Hersteller. Manche bringt Home Assistant mit, andere kommen über **HACS**, einen Katalog für Erweiterungen aus der Community.
 
@@ -69,8 +71,8 @@ An der Anlage hier:
 
 | Gerät | Integration | Herkunft |
 |---|---|---|
-| E3DC-Speicher | `e3dc_rscp` | HACS |
-| go-e Wallbox | eine go-e-Integration | HACS |
+| E3DC-Speicher | `e3dc_rscp` ([torbennehmer/hacs-e3dc](https://github.com/torbennehmer/hacs-e3dc)) | HACS |
+| go-e Wallbox | „go-e APIv2 Connect“ ([marq24/ha-goecharger-api2](https://github.com/marq24/ha-goecharger-api2)) | HACS |
 | Strompreise | Tibber | in Home Assistant enthalten |
 | Werktag und Feiertag | Workday | in Home Assistant enthalten |
 | Auto (VW) | „VW Group EU Data Act“ oder Tibber, siehe [auto-ladestand.md](auto-ladestand.md) | HACS bzw. Skript aus diesem Repo |
@@ -82,6 +84,29 @@ Außerdem braucht es ein **Zugriffstoken**. Das ist ein langes Passwort, mit dem
 EOS wird als **Docker-Container** betrieben. Docker ist ein Programm, das andere Programme fertig verpackt startet, mit allem, was sie brauchen. Man muss EOS also nicht selbst zusammenbauen, sondern lädt ein fertiges Paket und startet es. Die Anleitung dazu steht beim [EOS-Projekt](https://github.com/Akkudoktor-EOS/EOS).
 
 In EOS trägt man die eigene Anlage ein: Standort, PV-Flächen mit Ausrichtung und Leistung, Kapazität des Speichers, das Auto.
+
+## Von Anfang an mitschreiben: eine Datenbank
+
+Das ist kein Muss für den Betrieb, aber der Rat, den man am liebsten früher bekommen hätte: **Alle Messwerte von Anfang an dauerhaft speichern.** Fast jede Verbesserung an diesem Aufbau kam aus dem Blick zurück in die Daten, und was nicht aufgezeichnet wurde, lässt sich nicht nachholen.
+
+Beispiele aus diesem Repo:
+
+- Ob die PV-Prognose systematisch daneben liegt, zeigt erst der Vergleich mit zwei Monaten gemessener Erzeugung ([zubringer.md](zubringer.md)).
+- Welche von zwei Quellen für den Ladestand des Autos die bessere ist, ließ sich aus fünf Wochen Historie beantworten ([auto-ladestand.md](auto-ladestand.md)).
+- Dass das Auto mittags meist nicht an der Wallbox hängt, stand in den Daten und nicht in der Erinnerung.
+- Was die Steuerung an Geld bringt, lässt sich nur sagen, wenn man eine Zeit ohne sie zum Vergleich hat.
+
+Home Assistant zeichnet von sich aus auf, aber mit zwei Grenzen: Die Einzelwerte werden nach 10 Tagen gelöscht, und die mitgelieferte Datenbank (SQLite, eine einzelne Datei) wird bei viel Historie langsam. Dauerhaft bleiben nur Stundenmittel („Langzeitstatistik“).
+
+Was sich bewährt hat:
+
+- **Eine richtige Datenbank für Home Assistant.** PostgreSQL oder MariaDB laufen als Docker-Container auf demselben Rechner. In Home Assistant trägt man sie beim „Recorder“ ein und stellt die Aufbewahrung von 10 Tagen auf ein Jahr oder mehr.
+- **Vor dem ersten Tag überlegen, was nicht hineingehört.** Manche Geräte melden jede Sekunde Dutzende Werte. An der Anlage hier kamen drei Viertel aller Zeilen von der Wallbox. Solche Entitäten schließt man im Recorder aus, sonst wächst die Datenbank schneller, als man sichern kann.
+- **Die Datenbank sichern**, und zwar auf einen anderen Datenträger. Daten von zwei Jahren sind nicht wiederzubeschaffen.
+- **Die Protokolle der Skripte aufheben.** Jedes Steuerskript schreibt bei jedem Lauf eine Zeile mit Ist-Zustand, Plan, Entscheidung und Begründung (`*.jsonl`). Das ist das Gedächtnis der Steuerung und die Grundlage für die Auswertung des Trockenlaufs.
+- **Auch aufzeichnen, was EOS vorhergesagt hat**, nicht nur, was eingetreten ist. Eine Prognose lässt sich nur prüfen, wenn man sie am Tag danach noch hat.
+
+Für den Einstieg genügt es, in Home Assistant die Aufbewahrung hochzusetzen. Die eigene Datenbank kann später kommen; die Daten bis dahin fehlen dann allerdings.
 
 ## Was man können sollte
 
@@ -124,4 +149,4 @@ Die Schritte 1 bis 4 sind ungefährlich, weil nichts geschaltet wird. Wer bis Sc
 
 ## Was es kostet
 
-Die Programme sind alle frei und kostenlos: Home Assistant, EOS, die Skripte hier. Kosten entstehen für den Rechner (ein Raspberry Pi 5 mit Zubehör oder ein gebrauchter Mini-PC) und seinen Strom. Ein dynamischer Stromtarif ist die Voraussetzung dafür, dass sich das Verschieben von Ladezeiten überhaupt lohnt.
+Die Programme sind alle frei und kostenlos: Home Assistant, EOS, die Skripte hier. Kosten entstehen für den Raspberry Pi 5 mit SSD, Netzteil und Gehäuse und für seinen Strom. Ein dynamischer Stromtarif ist die Voraussetzung dafür, dass sich das Verschieben von Ladezeiten überhaupt lohnt.

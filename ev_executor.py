@@ -52,7 +52,8 @@ EV_CFG = os.environ.get('EOS_EV_CONFIG_PATH', 'devices/electric_vehicles/0').str
 # 30 min heisst also, dass sechs Laeufe ausgefallen sind.
 MAX_PLAN_ALTER_MIN = 30
 
-# Die go-e-Integration benennt ihre Entitaeten nach der Seriennummer: goe_<nummer>.
+# Die Integration "go-e APIv2 Connect" (marq24/ha-goecharger-api2) benennt ihre
+# Entitaeten nach der Seriennummer: goe_<nummer>.
 GOE = os.environ.get('GOE_PREFIX', 'goe_000000')
 ENT_FRC = f'select.{GOE}_frc'
 ENT_AMP = f'number.{GOE}_amp'

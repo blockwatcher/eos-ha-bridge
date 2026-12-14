@@ -1,6 +1,6 @@
 # E3DC: Übersetzung der EOS-Modi
 
-Gemessen an einem S10E über die Home-Assistant-Integration `e3dc_rscp` (HACS). Umgesetzt in `battery_executor.py`.
+Gemessen an einem S10E über die Home-Assistant-Integration `e3dc_rscp` aus HACS ([torbennehmer/hacs-e3dc](https://github.com/torbennehmer/hacs-e3dc)). Umgesetzt in `battery_executor.py`.
 
 ## Welcher Befehl
 

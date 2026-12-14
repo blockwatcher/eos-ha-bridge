@@ -1,6 +1,6 @@
 # go-e Wallbox: Übersetzung der EOS-Modi
 
-Gemessen an einer go-e mit einem VW ID.3, gesteuert über die Entitäten einer go-e-Integration in Home Assistant. Umgesetzt in `ev_executor.py`.
+Gemessen an einer go-e mit einem VW ID.3, gesteuert über die Entitäten der HACS-Integration „go-e APIv2 Connect“ ([marq24/ha-goecharger-api2](https://github.com/marq24/ha-goecharger-api2)) in Home Assistant. Umgesetzt in `ev_executor.py`.
 
 ## Welcher Befehl
 

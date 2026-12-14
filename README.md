@@ -51,7 +51,7 @@ Nicht Teil des Repos sind die anlagenspezifischen Auswertungen und das Dashboard
 - PV 12,75 kWp Ost/West, E3DC S10E mit 19,7 kWh
 - go-e Wallbox, VW ID.3
 - Tibber (dynamischer Stromtarif)
-- Home Assistant mit der HACS-Integration `e3dc_rscp` und einer go-e-Integration
+- Home Assistant mit den HACS-Integrationen `e3dc_rscp` ([torbennehmer/hacs-e3dc](https://github.com/torbennehmer/hacs-e3dc)) und „go-e APIv2 Connect“ ([marq24/ha-goecharger-api2](https://github.com/marq24/ha-goecharger-api2))
 - EOS als Docker-Container, ein 0.3.0-dev-Stand (siehe [EOS 0.4](#eos-04))
 
 ## Aufbau
