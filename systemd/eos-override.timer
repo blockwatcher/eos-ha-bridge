@@ -1,0 +1,14 @@
+[Unit]
+Description=Energie-Absicht des Agenten durchsetzen und zuruecknehmen (Timer)
+
+# Bewusst KEIN Requires= auf den EOS-Dienst: systemd stoppt den Timer dann beim
+# EOS-Neustart mit und startet ihn nicht wieder. Er steht weiter auf "enabled".
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Unit=eos-override.service
+
+[Install]
+WantedBy=timers.target

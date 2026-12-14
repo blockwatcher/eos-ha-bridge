@@ -1,0 +1,14 @@
+# Zugangsdaten und eigene Konfiguration — gehoeren nie ins Repo
+.env
+*.env
+!.env.example
+
+__pycache__/
+*.pyc
+
+# Laufzeit-Protokolle und Zustand
+*.jsonl
+override-state.json
+energy-override.json
+energy-override.done.json
+eos-steuerung-pause

@@ -1,0 +1,14 @@
+[Unit]
+Description=EOS-Plan fuer das E-Auto an der go-e umsetzen (Timer)
+
+# Bewusst KEIN Requires= auf den EOS-Dienst: systemd stoppt den Timer dann beim
+# EOS-Neustart mit und startet ihn nicht wieder. Er steht weiter auf "enabled".
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=eos-ev-executor.service
+
+[Install]
+WantedBy=timers.target

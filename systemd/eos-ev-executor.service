@@ -1,0 +1,11 @@
+[Unit]
+Description=EOS-Plan fuer das E-Auto an der go-e umsetzen
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Benutzer und Pfade an die eigene Installation anpassen.
+User=eos
+EnvironmentFile=/opt/eos-ha-bridge/.env
+ExecStart=/usr/bin/python3 /opt/eos-ha-bridge/ev_executor.py
