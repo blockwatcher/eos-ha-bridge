@@ -60,6 +60,8 @@ EOS rechnet nur. Jedes Skript macht genau eine Sache, läuft als systemd-Timer u
 
 ## Grundsätze
 
+Wie der Aufbau beschrieben und laufend gegen die Wirklichkeit geprüft wird, und was das beim Programmieren mit KI bringt, steht in [docs/ontologie.md](docs/ontologie.md).
+
 1. **Der sichere Rückfall ist „neutral“, nicht „letzter Zustand“.** Ist der Plan nicht abrufbar oder älter als 30 Minuten, geht der Speicher in den Normalbetrieb und die Wallbox entscheidet wieder selbst. Ein stehengebliebenes „nicht laden“ wäre der gefährlichere Fehler. Details: [docs/rueckfall.md](docs/rueckfall.md).
 2. **Nur flüchtige Befehle.** Am E3DC wird nur der Betriebsmodus gesetzt, den die Integration alle zehn Sekunden wiederholen muss. Fällt etwas aus, fällt das Gerät von selbst zurück. Einstellungen, die im Gerät stehen bleiben, werden nicht angefasst.
 3. **Nur bei Abweichung schreiben.** Vor jedem Befehl wird der Ist-Zustand gelesen. Ist das Gerät in Home Assistant nicht erreichbar, wird nichts geschrieben.
