@@ -71,6 +71,8 @@ EOS rechnet nur. Jedes Skript macht genau eine Sache, läuft als systemd-Timer u
 
 ## Einrichten
 
+Wer neu im Thema ist: [docs/voraussetzungen.md](docs/voraussetzungen.md) erklärt ohne Vorwissen, welcher Rechner und welche Programme nötig sind und in welcher Reihenfolge man vorgeht.
+
 Voraussetzung ist Python ab 3.10. Die Skripte kommen mit der Standardbibliothek aus; nur `pv_calibration.py` braucht `psycopg2`.
 
 ```sh
