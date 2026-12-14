@@ -90,6 +90,12 @@ Was es dabei zu wissen gibt:
 
 Zustände, die per REST gesetzt werden, verschwinden bei einem Neustart von Home Assistant, bis der nächste Lauf sie neu anlegt.
 
+So sieht ein Dashboard aus, das aus diesen Entitäten gebaut ist:
+
+![Beispiel-Dashboard in Home Assistant](bilder/eos-ha-dashboard.png)
+
+Links oben steht, was Speicher und Wallbox gerade tun und warum, mit der Begründung des jeweiligen Executors. In der Mitte die Stundentabelle aus dem Attribut `stunden` von `sensor.eos_plan`: Preis, PV, Netzbezug, Modus und Ladestand für Akku und Auto. Rechts der geplante Verlauf und der Rückblick über 48 Stunden. Die Definition des Dashboards selbst ist nicht Teil des Repos; die Tabelle lässt sich mit einer Markdown-Karte und einer Schleife über das Attribut nachbauen.
+
 Das Skript importiert `ev_executor.py` und benutzt dessen Funktionen für den Ladeauftrag, statt die letzte Protokollzeile zu lesen: Beide Timer laufen zur selben Sekunde, die Zeile wäre mal alt, mal neu. Ob die Executoren scharf sind, liest es aus der Umgebung; alle Units müssen deshalb dieselbe `.env` laden.
 
 In der Tabelle zählt eine Stunde nur dann als „Laden“, wenn der Ladestand des Autos darin steigt. EOS lässt den Lademodus auch bei vollem Auto stehen.

@@ -4,6 +4,10 @@ Kleine Python-Skripte, die den Plan von [EOS](https://github.com/Akkudoktor-EOS/
 
 Der Code läuft seit dem 1. November 2026 scharf an einer Anlage. Er ist auf diese Anlage zugeschnitten und wird hier Stück für Stück veröffentlicht. Lizenz: MIT.
 
+![Beispiel-Dashboard in Home Assistant: aktueller Zustand, Stundenplan der nächsten 24 Stunden, Preis und Ladestände](docs/bilder/eos-ha-dashboard.png)
+
+*Beispiel-Dashboard in Home Assistant, gespeist aus den Sensoren von `eos_plan_to_ha.py`.*
+
 ## Grundsätze
 
 Wie der Aufbau beschrieben und laufend gegen die Wirklichkeit geprüft wird, und was das beim Programmieren mit KI bringt, steht in [docs/ontologie.md](docs/ontologie.md).
