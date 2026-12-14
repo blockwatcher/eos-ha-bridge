@@ -4,6 +4,17 @@ Kleine Python-Skripte, die den Plan von [EOS](https://github.com/Akkudoktor-EOS/
 
 Der Code läuft seit dem 1. November 2026 scharf an einer Anlage. Er ist auf diese Anlage zugeschnitten und wird hier Stück für Stück veröffentlicht. Lizenz: MIT.
 
+## Grundsätze
+
+Wie der Aufbau beschrieben und laufend gegen die Wirklichkeit geprüft wird, und was das beim Programmieren mit KI bringt, steht in [docs/ontologie.md](docs/ontologie.md).
+
+1. **Der sichere Rückfall ist „neutral“, nicht „letzter Zustand“.** Ist der Plan nicht abrufbar oder älter als 30 Minuten, geht der Speicher in den Normalbetrieb und die Wallbox entscheidet wieder selbst. Ein stehengebliebenes „nicht laden“ wäre der gefährlichere Fehler. Details: [docs/rueckfall.md](docs/rueckfall.md).
+2. **Nur flüchtige Befehle.** Am E3DC wird nur der Betriebsmodus gesetzt, den die Integration alle zehn Sekunden wiederholen muss. Fällt etwas aus, fällt das Gerät von selbst zurück. Einstellungen, die im Gerät stehen bleiben, werden nicht angefasst.
+3. **Nur bei Abweichung schreiben.** Vor jedem Befehl wird der Ist-Zustand gelesen. Ist das Gerät in Home Assistant nicht erreichbar, wird nichts geschrieben.
+4. **Die Übersetzung der EOS-Modi ist am Gerät gemessen, nicht angenommen.** Siehe [docs/geraete-e3dc.md](docs/geraete-e3dc.md) und [docs/geraete-goe.md](docs/geraete-goe.md).
+5. **Wünsche gehen als Randbedingung an EOS, nicht an EOS vorbei.** Jede Randbedingung hat eine Verfallszeit, weil EOS seine Config auf Platte speichert. Siehe [docs/agent.md](docs/agent.md).
+6. **Erst trocken laufen lassen.** Ohne `…_ARM=1` protokollieren alle drei Skripte nur, was sie tun würden.
+
 ## Stand
 
 Vom Plan zur Hardware:
@@ -57,17 +68,6 @@ Nicht Teil des Repos sind die anlagenspezifischen Auswertungen und das Dashboard
 ```
 
 EOS rechnet nur. Jedes Skript macht genau eine Sache, läuft als systemd-Timer und beendet sich wieder. Es gibt keinen Dienst, der dauerhaft läuft, und keinen gemeinsamen Zustand außer zwei kleinen JSON-Dateien.
-
-## Grundsätze
-
-Wie der Aufbau beschrieben und laufend gegen die Wirklichkeit geprüft wird, und was das beim Programmieren mit KI bringt, steht in [docs/ontologie.md](docs/ontologie.md).
-
-1. **Der sichere Rückfall ist „neutral“, nicht „letzter Zustand“.** Ist der Plan nicht abrufbar oder älter als 30 Minuten, geht der Speicher in den Normalbetrieb und die Wallbox entscheidet wieder selbst. Ein stehengebliebenes „nicht laden“ wäre der gefährlichere Fehler. Details: [docs/rueckfall.md](docs/rueckfall.md).
-2. **Nur flüchtige Befehle.** Am E3DC wird nur der Betriebsmodus gesetzt, den die Integration alle zehn Sekunden wiederholen muss. Fällt etwas aus, fällt das Gerät von selbst zurück. Einstellungen, die im Gerät stehen bleiben, werden nicht angefasst.
-3. **Nur bei Abweichung schreiben.** Vor jedem Befehl wird der Ist-Zustand gelesen. Ist das Gerät in Home Assistant nicht erreichbar, wird nichts geschrieben.
-4. **Die Übersetzung der EOS-Modi ist am Gerät gemessen, nicht angenommen.** Siehe [docs/geraete-e3dc.md](docs/geraete-e3dc.md) und [docs/geraete-goe.md](docs/geraete-goe.md).
-5. **Wünsche gehen als Randbedingung an EOS, nicht an EOS vorbei.** Jede Randbedingung hat eine Verfallszeit, weil EOS seine Config auf Platte speichert. Siehe [docs/agent.md](docs/agent.md).
-6. **Erst trocken laufen lassen.** Ohne `…_ARM=1` protokollieren alle drei Skripte nur, was sie tun würden.
 
 ## Einrichten
 
