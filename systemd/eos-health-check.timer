@@ -1,0 +1,13 @@
+[Unit]
+Description=EOS-Kette pruefen und Zustandswechsel melden (Timer)
+
+# Bewusst KEIN Requires= auf den EOS-Dienst: systemd stoppt den Timer dann beim
+# EOS-Neustart mit und startet ihn nicht wieder. Er steht weiter auf "enabled".
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=15min
+Unit=eos-health-check.service
+
+[Install]
+WantedBy=timers.target

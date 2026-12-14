@@ -162,7 +162,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=60)
     ap.add_argument("--verbose", action="store_true", help="print a per-day table")
-    ap.add_argument("--report-dir", metavar="DIR",
+    ap.add_argument("--report-dir", metavar="DIR", default=None,
                     help="write a Markdown report into DIR instead of printing")
     args = ap.parse_args()
 

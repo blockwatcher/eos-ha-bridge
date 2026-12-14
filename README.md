@@ -24,7 +24,15 @@ Hinein nach EOS und zurück nach Home Assistant ([docs/zubringer.md](docs/zubrin
 | `ha_to_eos.py` | Ladestände und Zählerstände | 5 min |
 | `eos_plan_to_ha.py` | der Plan als Sensoren für ein Dashboard | 5 min |
 
-Noch nicht veröffentlicht sind der Mindestladestand des Autos nach Fahrtag und Preis, die Abfrage des Auto-Ladestands und der Health-Check. Sie folgen, sobald sie von den Anlagendaten getrennt sind.
+Fahrmuster des Autos und Aufsicht ([docs/fahrtag.md](docs/fahrtag.md), [docs/health-check.md](docs/health-check.md)):
+
+| Datei | Zweck | Takt |
+|---|---|---|
+| `fahrtag_to_ha.py` | Schulferien und „fährt das Auto heute/morgen?“ als Sensoren | stündlich |
+| `min_soc_to_eos.py` | Mindestladestand des Autos nach Fahrtag, Wochenende und Preislage | 30 min |
+| `eos_health_check.py` | prüft die ganze Kette und meldet nur Zustandswechsel | 15 min |
+
+Noch nicht veröffentlicht ist die Abfrage des Auto-Ladestands über die Tibber Data API.
 
 ## Die Anlage, an der es läuft
 
@@ -66,7 +74,7 @@ Voraussetzung ist Python ab 3.10. Die Skripte kommen mit der Standardbibliothek 
 git clone https://github.com/blockwatcher/eos-ha-bridge.git /opt/eos-ha-bridge
 cd /opt/eos-ha-bridge
 cp .env.example .env && chmod 600 .env     # Werte eintragen
-python3 -m unittest discover tests          # 22 Tests, brauchen weder EOS noch HA
+python3 -m unittest discover tests          # 28 Tests, brauchen weder EOS noch HA
 ```
 
 Trockenlauf von Hand, mit allen Zwischenwerten:
@@ -82,7 +90,8 @@ Dann die Units aus `systemd/` nach `/etc/systemd/system/` kopieren, Benutzer und
 ```sh
 systemctl daemon-reload
 systemctl enable --now eos-prices.timer eos-pvforecast.timer eos-measurements.timer \
-    eos-plan-to-ha.timer eos-battery-executor.timer eos-ev-executor.timer eos-override.timer
+    eos-plan-to-ha.timer eos-driveday.timer eos-minsoc.timer eos-health-check.timer \
+    eos-battery-executor.timer eos-ev-executor.timer eos-override.timer
 ```
 
 Jeder Lauf hängt eine Zeile an `battery-executor.jsonl`, `ev-executor.jsonl` bzw. `override.jsonl` an: Ist-Zustand, Anweisung aus dem Plan, Soll und Begründung. Diese Protokolle ein paar Wochen ansehen und erst dann in `.env` scharfschalten.
@@ -98,6 +107,7 @@ Jeder Lauf hängt eine Zeile an `battery-executor.jsonl`, `ev-executor.jsonl` bz
 - **Gedrosselt aus dem Netz laden lohnt nicht.** Der Lader im ID.3 kommt bei 6 A auf etwa 83 %, bei voller Leistung auf etwa 91 %.
 - **Akku und Auto laden und entladen gegeneinander.** Ohne Schutzregel leert die Wallbox den Hausakku.
 - **`Requires=` in einer `.timer`-Unit** auf den EOS-Dienst: Beim Neustart von EOS stirbt der Timer und kommt nicht wieder, steht aber weiter auf „enabled“. `Wants=` und `After=` nehmen, prüfen mit `systemctl list-timers --all`.
+- **Ausfälle sind fast nie laut.** Ein Timer, der nicht mehr läuft, ist nicht „failed“. Der Health-Check misst deshalb am letzten erfolgreichen Lauf.
 - **EOS speichert seine Config automatisch.** Ein gesetzter Mindestladestand überlebt jeden Neustart. Ohne Verfallszeit und gesicherten Rückweg bleibt er für immer stehen.
 
 ## EOS 0.4

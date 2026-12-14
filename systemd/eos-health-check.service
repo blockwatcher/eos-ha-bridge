@@ -1,0 +1,11 @@
+[Unit]
+Description=EOS-Kette pruefen und Zustandswechsel melden
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Benutzer und Pfade an die eigene Installation anpassen.
+User=eos
+EnvironmentFile=/opt/eos-ha-bridge/.env
+ExecStart=/usr/bin/python3 /opt/eos-ha-bridge/eos_health_check.py

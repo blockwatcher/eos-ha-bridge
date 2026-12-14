@@ -104,7 +104,7 @@ LADEN_SOC = (10, 100)
 MAX_DAUER_LADEN_MIN = 24 * 60
 # Verzeichnis, in das das Ende eines Ladeauftrags als Markdown-Datei gemeldet
 # wird — etwa der Eingang eines Agenten. Leer: keine Meldung.
-NOTIFY_DIR = os.environ.get('OVERRIDE_NOTIFY_DIR', '')
+NOTIFY_DIR = os.environ.get('OVERRIDE_NOTIFY_DIR') or os.environ.get('NOTIFY_DIR', '')
 
 HA_ZIEL_SENSOR = {
     'ev_soc': os.environ.get('EV_SOC_ENTITY', 'sensor.ev_soc'),

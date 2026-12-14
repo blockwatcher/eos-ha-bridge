@@ -1,0 +1,13 @@
+[Unit]
+Description=Mindestladestand des Autos nach Fahrtag und Preislage (Timer)
+
+# Bewusst KEIN Requires= auf den EOS-Dienst: systemd stoppt den Timer dann beim
+# EOS-Neustart mit und startet ihn nicht wieder. Er steht weiter auf "enabled".
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=30min
+Unit=eos-minsoc.service
+
+[Install]
+WantedBy=timers.target

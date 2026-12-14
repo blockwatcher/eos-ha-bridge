@@ -75,7 +75,7 @@ Bei jedem Lauf, einmal pro Minute:
 
 ## Rückmeldung an den Agenten
 
-Ist `OVERRIDE_NOTIFY_DIR` gesetzt, legt der Executor am Ende eines Ladeauftrags eine Markdown-Datei dorthin: Ziel, Ausgang (erreicht oder Frist abgelaufen) und Ladestand. An der Anlage hier ist das der Eingang des Agenten, der daraufhin einen Satz in den Chat schreibt.
+Ist `NOTIFY_DIR` gesetzt, legt der Executor am Ende eines Ladeauftrags eine Markdown-Datei dorthin: Ziel, Ausgang (erreicht oder Frist abgelaufen) und Ladestand. An der Anlage hier ist das der Eingang des Agenten, der daraufhin einen Satz in den Chat schreibt. In dasselbe Verzeichnis schreiben der Health-Check und der Hinweis zur Ladegrenze im Auto.
 
 ## Zurücknehmen
 

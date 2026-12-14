@@ -31,7 +31,7 @@ Der letzte Zustand bleibt nie stehen. Ein „nicht laden“ aus einer alten Anwe
 
 1. **Das Skript entscheidet sich für neutral.** Das deckt alle Fälle, in denen das Skript noch läuft.
 2. **Der Befehl verfällt von selbst.** Der Betriebsmodus des E3DC muss alle zehn Sekunden wiederholt werden. Stirbt das Skript, Home Assistant oder das Netz, fällt der Speicher ohne Zutun zurück. Für Geräte mit dieser Eigenschaft ist das die stärkste Sicherung, weil sie keinen funktionierenden Rechner voraussetzt.
-3. **Ein Wächter meldet den Ausfall.** Die go-e hat keine solche Eigenschaft: `frc` bleibt stehen, wenn das Skript nicht mehr läuft. Diese Lücke schließt an der Anlage hier ein Health-Check, der die Timer und das Alter des letzten Plans prüft und Zustandswechsel meldet. Er ist noch nicht Teil dieses Repos.
+3. **Ein Wächter meldet den Ausfall.** Die go-e hat keine solche Eigenschaft: `frc` bleibt stehen, wenn das Skript nicht mehr läuft. Diese Lücke schließt `eos_health_check.py`, der die Dienste und das Alter des letzten Plans prüft und Zustandswechsel meldet (siehe [health-check.md](health-check.md)).
 
 Für eine Gerätevorlage heißt das: Zu jedem Gerät gehört die Angabe, welcher Befehl „neutral“ ist und ob er von selbst verfällt. Verfällt er nicht, braucht es einen Wächter außerhalb des Steuerskripts.
 

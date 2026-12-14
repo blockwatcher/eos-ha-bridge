@@ -18,3 +18,7 @@ eos-import/
 offsets.json
 tibber-state.json
 ev-ziel-state.json
+ev-preisreferenz.json
+schulferien-cache.json
+ev-ladegrenze-state.json
+health-state.json

@@ -1,0 +1,13 @@
+[Unit]
+Description=Schulferien und Fahrtag des Autos nach Home Assistant (Timer)
+
+# Bewusst KEIN Requires= auf den EOS-Dienst: systemd stoppt den Timer dann beim
+# EOS-Neustart mit und startet ihn nicht wieder. Er steht weiter auf "enabled".
+
+[Timer]
+OnBootSec=2min
+OnCalendar=hourly
+Unit=eos-driveday.service
+
+[Install]
+WantedBy=timers.target
