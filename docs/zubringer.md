@@ -18,7 +18,7 @@ EOS liest die Datei aus seinem eigenen Dateisystem. Läuft EOS im Container, bra
 
 **Der Reload-Aufruf lügt.** `POST /v1/prediction/update/<Provider>` nennt einen Provider, EOS aktualisiert aber alle und meldet einen Fehler, sobald ein einziger scheitert. Beide Skripte werten deshalb nicht den Statuscode aus, sondern prüfen, ob die eigene Reihe in EOS so weit reicht wie geschrieben. Sonst steht der Preisdienst auf „failed“, weil die PV-Prognose eines anderen Anbieters gerade nicht antwortet.
 
-**Der Reload wartet auf die laufende Optimierung.** Ein Lauf des genetischen Optimierers (bis EOS 0.3) dauert auf einem Raspberry Pi 5 rund 35 Sekunden; mit 0.4.1 sind es wenige Sekunden. Mit 30 Sekunden Timeout brach das PV-Skript in etwa 8 % der Läufe ab, mit 120 Sekunden ist Ruhe.
+**Der Reload wartet auf die laufende Optimierung.** Ein Lauf des genetischen Optimierers (bis EOS 0.3) dauert auf einem Raspberry Pi 5 rund 35 Sekunden; mit 0.4.1 sind es knapp 4 Sekunden. Mit 30 Sekunden Timeout brach das PV-Skript in etwa 8 % der Läufe ab, mit 120 Sekunden ist Ruhe.
 
 ## Strompreise
 

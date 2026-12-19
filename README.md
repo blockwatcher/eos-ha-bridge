@@ -132,7 +132,7 @@ Was sich mit 0.4 für diese Skripte ändert:
 - **Geräte per ID statt per Index.** `devices/batteries/0/…` gibt 404, es heißt `devices/batteries/<device_id>/…`. `EOS_EV_CONFIG_PATH` und `EOS_BATTERY_CONFIG_PATH` dürfen in beiden Schreibweisen stehen.
 - **Einige Felder liegen unter `profile_adjustment/`**: maximale Ladeleistung, Kapazität und die Wirkungsgrade. Der alte Name ist als Einzelpfad noch lesbar, aber nicht mehr setzbar (400).
 - **Ladestände brauchen einen frischen Zeitstempel.** EOS nimmt einen Ladestand nur bis zum Alter `optimization/measurement_max_age_seconds`. `ha_to_eos.py` schreibt ihn deshalb zusätzlich mit dem Stempel von jetzt; die Grenze muss über dem Takt des Skripts liegen (hier 900 s bei 5 min).
-- **Ein Planer statt mehrerer.** OHMRAKEL42 ersetzt den genetischen Optimierer und rechnet in Sekunden statt in einer halben Minute. Die Lösung umfasst 24 Stunden.
+- **Ein Planer statt mehrerer.** OHMRAKEL42 ersetzt den genetischen Optimierer und rechnet auf einem Raspberry Pi 5 in knapp 4 Sekunden statt in 35 bis 40. Die Lösung umfasst 24 Stunden.
 - **Neue Betriebsmodi im Plan**: Netzladen des Speichers kommt als `FORCED_CHARGE`. Die Zuordnung in [docs/geraete-e3dc.md](docs/geraete-e3dc.md) deckt beide Versionen ab.
 - **Neue Möglichkeiten**: eine Reserve für den Speicher (`reserve_soc_percentage`), Abfahrtszeit und Ladebeginn für das Auto (`min_soc_deadline_datetime`, `charge_start_datetime`). Die Reserve ist umgesetzt, die Fristen laufen im Trockenlauf mit.
 

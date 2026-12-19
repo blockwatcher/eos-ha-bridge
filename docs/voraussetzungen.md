@@ -31,7 +31,7 @@ Was dazugehört:
 | Betriebssystem | Raspberry Pi OS (ein Debian-Linux) | die Skripte werden über ein Linux-Werkzeug gestartet (siehe unten) |
 | Netzteil, Gehäuse mit Kühlung | das Original-Netzteil | ein schwaches Netzteil sorgt für Abstürze, die schwer zu finden sind |
 
-Die Skripte selbst sind genügsam: Jedes läuft ein paar Sekunden und beendet sich wieder. Die Rechenarbeit macht EOS. Eine Planrechnung dauert auf dem Raspberry Pi 5 rund 35 Sekunden, bei einem Lauf alle fünf Minuten ist das genug.
+Die Skripte selbst sind genügsam: Jedes läuft ein paar Sekunden und beendet sich wieder. Die Rechenarbeit macht EOS. Eine Planrechnung dauert mit EOS 0.4.1 auf dem Raspberry Pi 5 knapp 4 Sekunden, bei einem Lauf alle fünf Minuten ist das reichlich. Nur der allererste Lauf nach der Installation braucht etwa eine Minute, weil EOS seinen Rechenkern einmalig übersetzt. Mit dem genetischen Optimierer bis EOS 0.3 waren es rund 35 bis 40 Sekunden je Lauf.
 
 Windows und macOS sind nicht vorgesehen. Die Skripte würden dort laufen, aber das regelmäßige Starten müsste man anders lösen, und beschrieben ist es hier nicht.
 
