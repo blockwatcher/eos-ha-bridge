@@ -48,6 +48,7 @@ Fahrmuster des Autos und Aufsicht ([docs/fahrtag.md](docs/fahrtag.md), [docs/hea
 | `fahrtag_to_ha.py` | Schulferien und „fährt das Auto heute/morgen?“ als Sensoren | stündlich |
 | `min_soc_to_eos.py` | Mindestladestand des Autos nach Fahrtag, Wochenende und Preislage | 30 min |
 | `eos_health_check.py` | prüft die ganze Kette und meldet nur Zustandswechsel | 15 min |
+| `eos_schema.py` | Hilfsmodul: übersetzt Config-Pfade in das Schema der laufenden EOS-Version | – |
 
 Nicht Teil des Repos sind die anlagenspezifischen Auswertungen und das Dashboard.
 
@@ -57,7 +58,7 @@ Nicht Teil des Repos sind die anlagenspezifischen Auswertungen und das Dashboard
 - go-e Wallbox, VW ID.3
 - Tibber (dynamischer Stromtarif)
 - Home Assistant mit den HACS-Integrationen `e3dc_rscp` ([torbennehmer/hacs-e3dc](https://github.com/torbennehmer/hacs-e3dc)) und „go-e APIv2 Connect“ ([marq24/ha-goecharger-api2](https://github.com/marq24/ha-goecharger-api2))
-- EOS als Docker-Container, ein 0.3.0-dev-Stand (siehe [EOS 0.4](#eos-04))
+- EOS als Docker-Container, seit 18.12.2026 in Version 0.4.1 (siehe [EOS-Versionen](#eos-versionen))
 
 ## Aufbau
 
@@ -84,7 +85,7 @@ Voraussetzung ist Python ab 3.10. Die Skripte kommen mit der Standardbibliothek 
 git clone https://github.com/blockwatcher/eos-ha-bridge.git /opt/eos-ha-bridge
 cd /opt/eos-ha-bridge
 cp .env.example .env && chmod 600 .env     # Werte eintragen
-python3 -m unittest discover tests          # 28 Tests, brauchen weder EOS noch HA
+python3 -m unittest discover tests          # 47 Tests, brauchen weder EOS noch HA
 ```
 
 Trockenlauf von Hand, mit allen Zwischenwerten:
@@ -118,11 +119,22 @@ Jeder Lauf hängt eine Zeile an `battery-executor.jsonl`, `ev-executor.jsonl` bz
 - **Akku und Auto laden und entladen gegeneinander.** Ohne Schutzregel leert die Wallbox den Hausakku.
 - **`Requires=` in einer `.timer`-Unit** auf den EOS-Dienst: Beim Neustart von EOS stirbt der Timer und kommt nicht wieder, steht aber weiter auf „enabled“. `Wants=` und `After=` nehmen, prüfen mit `systemctl list-timers --all`.
 - **Ausfälle sind fast nie laut.** Ein Timer, der nicht mehr läuft, ist nicht „failed“. Der Health-Check misst deshalb am letzten erfolgreichen Lauf.
+- **Der Mindestladestand in EOS hält den Speicher nicht.** `min_soc_percentage` bindet nur den Plan. Im Normalbetrieb entlädt der E3DC bis zu seiner eigenen Grenze. Wer eine Reserve halten will, braucht die Entladesperre im Executor (`BATTERY_RESERVE_SOC`), siehe [docs/geraete-e3dc.md](docs/geraete-e3dc.md).
+- **EOS ab 0.4 plant mit 0 %, wenn der Ladestand zu alt ist**, ohne Fehler, nur mit einer Warnung in der Lösung. Siehe [docs/zubringer.md](docs/zubringer.md).
 - **EOS speichert seine Config automatisch.** Ein gesetzter Mindestladestand überlebt jeden Neustart. Ohne Verfallszeit und gesicherten Rückweg bleibt er für immer stehen.
 
-## EOS 0.4
+## EOS-Versionen
 
-Die Skripte laufen gegen 0.3. Mit 0.4 werden Geräte per ID statt per Index angesprochen; dafür gibt es `EOS_EV_CONFIG_PATH` und `EOS_BATTERY_CONFIG_PATH`. Gegen ein stabiles 0.4.0 ist der Code noch nicht getestet.
+Die Skripte laufen seit dem 18.12.2026 gegen EOS 0.4.1 und weiterhin gegen den 0.3.0-dev-Stand davor. `eos_schema.py` erkennt das Schema der laufenden Instanz und übersetzt an der HTTP-Grenze. Derselbe Code läuft also vor und nach einem Update, und nach einem Rollback.
+
+Was sich mit 0.4 für diese Skripte ändert:
+
+- **Geräte per ID statt per Index.** `devices/batteries/0/…` gibt 404, es heißt `devices/batteries/<device_id>/…`. `EOS_EV_CONFIG_PATH` und `EOS_BATTERY_CONFIG_PATH` dürfen in beiden Schreibweisen stehen.
+- **Einige Felder liegen unter `profile_adjustment/`**: maximale Ladeleistung, Kapazität und die Wirkungsgrade. Der alte Name ist als Einzelpfad noch lesbar, aber nicht mehr setzbar (400).
+- **Ladestände brauchen einen frischen Zeitstempel.** EOS nimmt einen Ladestand nur bis zum Alter `optimization/measurement_max_age_seconds`. `ha_to_eos.py` schreibt ihn deshalb zusätzlich mit dem Stempel von jetzt; die Grenze muss über dem Takt des Skripts liegen (hier 900 s bei 5 min).
+- **Ein Planer statt mehrerer.** OHMRAKEL42 ersetzt den genetischen Optimierer und rechnet in Sekunden statt in einer halben Minute. Die Lösung umfasst 24 Stunden.
+- **Neue Betriebsmodi im Plan**: Netzladen des Speichers kommt als `FORCED_CHARGE`. Die Zuordnung in [docs/geraete-e3dc.md](docs/geraete-e3dc.md) deckt beide Versionen ab.
+- **Neue Möglichkeiten**: eine Reserve für den Speicher (`reserve_soc_percentage`), Abfahrtszeit und Ladebeginn für das Auto (`min_soc_deadline_datetime`, `charge_start_datetime`). Die Reserve ist umgesetzt, die Fristen laufen im Trockenlauf mit.
 
 ## Mitmachen
 

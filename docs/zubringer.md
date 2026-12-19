@@ -18,7 +18,7 @@ EOS liest die Datei aus seinem eigenen Dateisystem. Läuft EOS im Container, bra
 
 **Der Reload-Aufruf lügt.** `POST /v1/prediction/update/<Provider>` nennt einen Provider, EOS aktualisiert aber alle und meldet einen Fehler, sobald ein einziger scheitert. Beide Skripte werten deshalb nicht den Statuscode aus, sondern prüfen, ob die eigene Reihe in EOS so weit reicht wie geschrieben. Sonst steht der Preisdienst auf „failed“, weil die PV-Prognose eines anderen Anbieters gerade nicht antwortet.
 
-**Der Reload wartet auf die laufende Optimierung.** Ein Lauf des genetischen Optimierers dauert auf einem Raspberry Pi 5 rund 35 Sekunden. Mit 30 Sekunden Timeout brach das PV-Skript in etwa 8 % der Läufe ab, mit 120 Sekunden ist Ruhe.
+**Der Reload wartet auf die laufende Optimierung.** Ein Lauf des genetischen Optimierers (bis EOS 0.3) dauert auf einem Raspberry Pi 5 rund 35 Sekunden; mit 0.4.1 sind es wenige Sekunden. Mit 30 Sekunden Timeout brach das PV-Skript in etwa 8 % der Läufe ab, mit 120 Sekunden ist Ruhe.
 
 ## Strompreise
 
@@ -74,6 +74,7 @@ Was es dabei zu wissen gibt:
 - **Zähler müssen fortlaufend sein.** Sensoren, die um Mitternacht auf null springen, taugen nicht. Für PV und Hausverbrauch hat der E3DC keinen Lebensdauer-Zähler; dort helfen Riemann-Integral-Helfer in Home Assistant über die kW-Sensoren.
 - **`last_updated` taugt nicht als Alterskontrolle.** Home Assistant hebt den Zeitstempel nicht an, wenn Zustand und Attribute gleich bleiben. Bei einem geparkten Auto steht er stundenlang still, obwohl der Wert alle zehn Minuten frisch geschrieben wird. Wer den Ladestand über einen eigenen Abfrage-Dienst holt, gibt dessen Unit in `EV_SOC_POLLER_UNIT` an; dann wird geprüft, wann der Dienst zuletzt erfolgreich lief.
 - **Fehlt ein Wert, fehlt nur sein Schlüssel.** Der Rest wird geschrieben.
+- **EOS ab 0.4 braucht den Ladestand zusätzlich mit frischem Stempel.** Es nimmt einen Ladestand nur, wenn er höchstens `optimization/measurement_max_age_seconds` alt ist. Der Stundenanfang ist das fast nie. Ohne frischen Wert plant EOS Akku und Auto mit 0 %, ohne Fehler, nur mit den Warnungen `battery_soc_missing` und `vehicle_soc_missing` in der Lösung. Das Skript schreibt die Ladestände deshalb ein zweites Mal mit dem Stempel von jetzt. Die Grenze in EOS muss über dem Takt des Skripts liegen: Mit 300 s bei einem 5-Minuten-Takt fehlte der Ladestand immer wieder, mit 900 s nicht mehr (`PUT /v1/config/optimization/measurement_max_age_seconds`, danach `PUT /v1/config/file`).
 
 ## Plan nach Home Assistant
 
@@ -82,7 +83,7 @@ Was es dabei zu wissen gibt:
 | Entität | Inhalt |
 |---|---|
 | `sensor.eos_plan` | Stundentabelle der nächsten 24 Stunden im Attribut `stunden`: Preis, PV, Last, Netzbezug, Modus und Ladestand von Akku und Auto |
-| `sensor.eos_akku_modus` | was der Speicher gerade tut, mit Begründung des Executors |
+| `sensor.eos_akku_modus` | was der Speicher gerade tut, mit Begründung des Executors; Attribut `reserve`, solange eine Reserve gilt |
 | `sensor.eos_auto_modus` | was die Wallbox gerade tut, mit Begründung |
 | `sensor.eos_kosten_24h` | Netzkosten laut Plan |
 | `binary_sensor.eos_steuerung` | an, wenn mindestens ein Executor scharf und nichts pausiert ist |

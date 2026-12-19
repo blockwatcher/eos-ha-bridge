@@ -34,6 +34,8 @@ def hass_token():
     return Path(os.environ['HASS_TOKEN_FILE']).read_text().strip()
 
 
+from eos_schema import neues_schema
+
 EOS_URL = os.environ.get('EOS_URL', 'http://127.0.0.1:8503').rstrip('/')
 HASS_URL = os.environ['HASS_URL'].rstrip('/')
 HASS_TOKEN = hass_token()
@@ -185,12 +187,29 @@ def main():
          body={'start_datetime': ts, 'interval': '1 hour',
                **{k: [v] for k, v in values.items()}})
 
+    # EOS ab 0.4.0 nimmt einen Ladestand nur, wenn er hoechstens
+    # `optimization/measurement_max_age_seconds` alt ist. Der Stundenstempel
+    # oben ist das fast nie — EOS plante dann mit 0 % fuer Akku und Auto
+    # (gemessen 18.12.2026 gegen 0.4.1). Deshalb dort die Ladestaende
+    # zusaetzlich mit dem Stempel von jetzt. Die Grenze in EOS muss ueber dem
+    # Takt dieses Skripts liegen: bei 300 s und 5-Minuten-Takt fehlte der
+    # Ladestand zeitweise trotzdem, 900 s passt. Scheitert das Schreiben,
+    # scheitert der Lauf: ein stiller Plan mit 0 % ist schlimmer als eine rote Unit.
+    socs = {k: [v] for k, v in values.items() if k.endswith('soc-factor')}
+    frisch = ''
+    if socs and neues_schema(EOS_URL):
+        jetzt = datetime.now(timezone.utc).replace(microsecond=0)
+        http('PUT', f'{EOS_URL}/v1/measurement/data',
+             body={'start_datetime': jetzt.isoformat().replace('+00:00', 'Z'),
+                   'interval': '5 minutes', **socs})
+        frisch = ' [SoC zusaetzlich mit Stempel von jetzt]'
+
     soc = ', '.join(f'{k[:-len("-soc-factor")]}={v*100:.0f}%'
                     for k, v in values.items() if k.endswith('soc-factor'))
     met = ', '.join(f'{k}={v:.1f}' for k, v in values.items() if k.endswith('kwh'))
     tail = f" | {'; '.join(notes)}" if notes else ''
     print(f"OK {ts}: {soc or '(keine SoCs)'} | {met or '(keine Zähler)'}"
-          f"{' [mit Versatz]' if has_offsets else ' [ohne Versatz]'}{tail}")
+          f"{' [mit Versatz]' if has_offsets else ' [ohne Versatz]'}{frisch}{tail}")
     return 0
 
 

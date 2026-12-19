@@ -50,10 +50,30 @@ Der Befehl ist flüchtig. Die Integration wiederholt den Modus alle zehn Sekunde
 
 Nachts bleibt er so auf IDLE, tagsüber lädt er, was übrig ist. Der Takt ist eine Minute; eine Minute falscher Zustand kostet Wattstunden.
 
-## Zwei Schutzregeln, die den Plan überstimmen
+## Drei Schutzregeln, die den Plan überstimmen
 
 1. **Lädt das Auto mit mehr als 1 kW, wird der Hausakku nicht entladen.** Sonst leert die Wallbox den Speicher mit voller Entladeleistung. Gesehen vor Einführung der Regel: 76 % auf 8 % in drei Stunden, abends zum teuersten Preis war der Akku leer.
 2. **Netzladen nur, wenn es sich nach Wirkungsgrad lohnt.** Der aktuelle Preis muss unter dem teuersten Preis der nächsten 24 Stunden mal Rundlauf-Wirkungsgrad (Standard 0,85) liegen, abzüglich einer Marge (Standard 2 ct/kWh). Sonst wird nur gehalten. Das ist eine Plausibilitätsprüfung gegen Fehlpläne, keine zweite Optimierung. Über 98 % Ladestand wird nicht mehr aus dem Netz geladen.
+3. **An der Reserve wird nicht weiter entladen.** Ist `BATTERY_RESERVE_SOC` gesetzt (z. B. 20) und liegt der Monat in `BATTERY_RESERVE_MONTHS` (Standard 11, 12, 1, 2), geht der Speicher bei diesem Ladestand von NORMAL auf „halten“: PV-Überschuss lädt weiter, entladen wird nicht. Liegt der Ladestand darunter, wird ein Ladebefehl von EOS ohne die Prüfung aus Regel 2 ausgeführt, denn die Reserve soll da sein und sich nicht rechnen. Standard ist 0, also aus.
+
+### Warum die Reserve nicht in EOS allein steht
+
+`min_soc_percentage` in EOS bindet nur den Plan. Plant EOS Eigenverbrauch, steht der E3DC auf NORMAL und entlädt bis zu seiner eigenen Grenze. Gemessen am 19.12.2026: 4 % Ladestand bei `min_soc_percentage` 10.
+
+Zur Entladesperre gehört die passende Einstellung in EOS (ab 0.4.1), damit der Plan mit der Reserve rechnet und sie in günstigen Stunden aus dem Netz nachlädt:
+
+```sh
+B=$EOS_URL/v1/config/devices/batteries/<device_id>
+curl -X PUT -H 'Content-Type: application/json' $B/reserve_soc_percentage -d 20
+curl -X PUT -H 'Content-Type: application/json' $B/reserve_soc_time_windows -d '{"windows":[
+  {"start_time":"00:00","duration":"24 hours","month":11},
+  {"start_time":"00:00","duration":"24 hours","month":12},
+  {"start_time":"00:00","duration":"24 hours","month":1},
+  {"start_time":"00:00","duration":"24 hours","month":2}]}'
+curl -X PUT $EOS_URL/v1/config/file
+```
+
+Ohne Zeitfenster gilt die Reserve in EOS täglich von 06:00 bis 22:00. Die Sperre wirkt nur, solange Executor und Home Assistant laufen, und nicht im sicheren Rückfall. Eine Notstromreserve im E3DC selbst ist davon unabhängig, lässt sich über `e3dc_rscp` aber nicht setzen.
 
 ## Schreiblast
 

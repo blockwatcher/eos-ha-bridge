@@ -27,6 +27,7 @@ EOS_URL = os.environ.get('EOS_URL', 'http://127.0.0.1:8503').rstrip('/')
 HASS_URL = os.environ['HASS_URL'].rstrip('/')
 HASS_TOKEN = os.environ.get('HASS_TOKEN') or Path(os.environ['HASS_TOKEN_FILE']).read_text().strip()
 
+import battery_executor
 import ev_executor
 
 BRIDGE = Path(__file__).parent
@@ -185,16 +186,20 @@ def main():
     auto_an = scharf('EV_EXECUTOR_ARM')
 
     jetzt_zeile = stunden[0] if stunden else {}
+    # Winterreserve des Hausakkus — None ausserhalb der Reserve-Monate.
+    reserve = round(battery_executor.RESERVE_SOC) if battery_executor.reserve_gilt(jetzt) else None
     ha_set('sensor.eos_plan',
            f"Akku {jetzt_zeile.get('akku', '?')} · Auto {jetzt_zeile.get('auto', '?')}",
            {'friendly_name': 'EOS-Plan', 'icon': 'mdi:calendar-clock', 'stunden': stunden,
             'erstellt': gen, 'alter_min': alter,
+            'akku_reserve': reserve,
             'preise_bekannt_bis': zeit_de(bekannt_bis) if bekannt_bis else None},
            dry)
     ist_akku = (akku_ex.get('ist') or {}).get('mode')
     ha_set('sensor.eos_akku_modus', E3DC_MODUS.get(ist_akku, ist_akku or 'unbekannt'),
            {'friendly_name': 'Akku (EOS)', 'icon': 'mdi:home-battery',
-            'grund': (akku_ex.get('soll') or {}).get('grund'), 'stand': akku_ex.get('ts')}, dry)
+            'grund': (akku_ex.get('soll') or {}).get('grund'), 'stand': akku_ex.get('ts'),
+            'reserve': reserve}, dry)
     ist_frc = (auto_ex.get('ist') or {}).get('frc')
     ha_set('sensor.eos_auto_modus', GOE_FRC.get(ist_frc, ist_frc or 'unbekannt'),
            {'friendly_name': 'Wallbox (EOS)', 'icon': 'mdi:ev-station',

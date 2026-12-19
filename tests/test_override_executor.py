@@ -182,5 +182,23 @@ class RueckwegTest(unittest.TestCase):
         self.assertEqual(FalschesEos.werte[EV_MAX], 80)
 
 
+class PfadMitGeraeteId(unittest.TestCase):
+    """Seit EOS 0.4.x darf eine Absicht das Geraet per ID nennen."""
+
+    def test_id_pfad_wird_wie_index_pfad_behandelt(self):
+        import eos_schema
+        import override_executor as o
+        eos_schema._ids_cache[(o.EOS_URL, 'batteries')] = ['e3dc_s10e']
+        try:
+            a, hinweise = o.pruefe_gegen_rahmen({
+                'gueltig_bis': (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+                'eos': {'devices/batteries/e3dc_s10e/min_soc_percentage': 20,
+                        'devices/batteries/fremd/min_soc_percentage': 20}})
+        finally:
+            eos_schema._ids_cache.pop((o.EOS_URL, 'batteries'), None)
+        self.assertEqual(a['eos'], {'devices/batteries/0/min_soc_percentage': 20})
+        self.assertTrue(any('fremd' in h for h in hinweise))
+
+
 if __name__ == '__main__':
     unittest.main()

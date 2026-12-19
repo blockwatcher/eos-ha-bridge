@@ -14,6 +14,7 @@ Der Anlass: Die Ausfälle in so einem Aufbau sind fast nie laut. An einem Tag st
 | `ev_discharge_freigegeben` | Das Auto darf rechnerisch entladen werden (siehe unten). |
 | `emr_keys_missing` | Einer der vier `*_emr_keys` fehlt: EOS rechnet gegen ein Standardlastprofil statt gegen dieses Haus. |
 | `no_plan`, `plan_stale` | kein Plan, oder er ist älter als 3 Stunden |
+| `soc_fehlt` | EOS (ab 0.4) plant ohne Ladestand und nimmt 0 % an: Warnung `*_soc_missing` in der Lösung. |
 | `no_pv_forecast` | keine PV-Prognose in EOS |
 | `no_prices`, `prices_short` | keine Preise, oder sie reichen keine 3 Stunden voraus |
 | `writer_…` | Ein Zubringer hat zu lange keinen erfolgreichen Lauf. |

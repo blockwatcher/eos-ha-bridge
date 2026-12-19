@@ -47,6 +47,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from eos_schema import eos_pfad, index_pfad
+
 EOS_URL = os.environ.get('EOS_URL', 'http://127.0.0.1:8503').rstrip('/')
 HASS_URL = os.environ.get('HASS_URL', '').rstrip('/')
 ARMED = os.environ.get('EOS_OVERRIDE_ARM', '') == '1'
@@ -140,7 +142,7 @@ def _json_request(url: str, method: str = 'GET', body=None, headers=None, timeou
 
 
 def eos_get(pfad: str):
-    return _json_request(f'{EOS_URL}/v1/config/{pfad}')
+    return _json_request(f'{EOS_URL}/v1/config/{eos_pfad(EOS_URL, pfad)}')
 
 
 def eos_put(pfad: str, wert, log: list) -> None:
@@ -150,7 +152,7 @@ def eos_put(pfad: str, wert, log: list) -> None:
         log.append({'wuerde': beschreibung})
         return
     try:
-        _json_request(f'{EOS_URL}/v1/config/{pfad}', method='PUT', body=wert)
+        _json_request(f'{EOS_URL}/v1/config/{eos_pfad(EOS_URL, pfad)}', method='PUT', body=wert)
         log.append({'gesetzt': beschreibung})
     except Exception as ex:
         log.append({'fehler': beschreibung, 'grund': str(ex)})
@@ -223,6 +225,24 @@ def pruefe_laden(roh, hinweise: list) -> dict | None:
     return {'ziel_soc': ziel, 'bis': bis.isoformat() if bis else None}
 
 
+def erlaubter_pfad(pfad: str) -> str:
+    """Pfad in der Schreibweise der Erlaubnisliste, falls er dasselbe Feld meint.
+
+    Ist EOS nicht erreichbar, bleibt der Pfad stehen und faellt als "nicht
+    erlaubt" heraus; schreiben liesse sich dann ohnehin nichts.
+    """
+    if pfad in ERLAUBTE_PFADE:
+        return pfad
+    try:
+        kanon = index_pfad(EOS_URL, pfad)
+        for erlaubt in ERLAUBTE_PFADE:
+            if index_pfad(EOS_URL, erlaubt) == kanon:
+                return erlaubt
+    except OSError:
+        pass
+    return pfad
+
+
 def pruefe_gegen_rahmen(a: dict, beginn: datetime | None = None,
                         vorwerte: dict | None = None) -> tuple[dict, list]:
     """Verwirft unerlaubte Pfade, kappt Werte. Gibt bereinigte Absicht + Anmerkungen.
@@ -236,7 +256,10 @@ def pruefe_gegen_rahmen(a: dict, beginn: datetime | None = None,
 
     auftrag = pruefe_laden(a.get('laden'), hinweise)
     a['laden'] = auftrag
-    roh = dict(a.get('eos') or {})
+    # Eine Absicht darf das Geraet per Index oder per ID nennen, egal wie die
+    # Erlaubnisliste es fuehrt. Gerechnet wird mit der Schreibweise der Liste —
+    # Vorwerte und Rueckweg haengen daran.
+    roh = {erlaubter_pfad(pfad): wert for pfad, wert in (a.get('eos') or {}).items()}
     if auftrag:
         ziel = auftrag['ziel_soc']
         roh[EV_MIN_PFAD] = ziel

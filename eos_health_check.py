@@ -36,6 +36,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from eos_schema import config_wert, eos_pfad, geraete
+
 EOS_URL = os.environ.get('EOS_URL', 'http://127.0.0.1:8503').rstrip('/')
 STATE = Path(os.environ.get('HEALTH_STATE', str(Path(__file__).parent / 'health-state.json')))
 NOTIFY_CMD = os.environ.get('HEALTH_NOTIFY_CMD', '')
@@ -222,12 +224,12 @@ def failed_units():
     return out
 
 
-def config_wert(cfg, pfad):
-    """Wert an einem Config-Pfad wie 'devices/batteries/0/min_soc_percentage'."""
-    wert = cfg
-    for teil in pfad.split('/'):
-        wert = wert[int(teil)] if isinstance(wert, list) else wert[teil]
-    return wert
+def rest_pfad(pfad):
+    """Pfad, wie ihn diese EOS-Instanz per REST erwartet (ab 0.4.0 Geraete nach ID)."""
+    try:
+        return eos_pfad(EOS_URL, pfad)
+    except OSError:
+        return pfad
 
 
 def gehaltene_pfade():
@@ -260,7 +262,7 @@ def grenzen_probleme(cfg):
                 f'EOS-Grenze {pfad} steht auf {ist}, normal ist {normal}, und keine '
                 'Absicht haelt sie gerade. Vermutlich nach einer Absicht '
                 'haengengeblieben; EOS plant damit falsch (z. B. Akku wird nicht '
-                f'entladen). Zuruecksetzen: PUT {EOS_URL}/v1/config/{pfad} mit {normal}. '
+                f'entladen). Zuruecksetzen: PUT {EOS_URL}/v1/config/{rest_pfad(pfad)} mit {normal}. '
                 'Ist der Wert gewollt, die Grenzen in der .env anpassen.')
     return probleme
 
@@ -301,8 +303,9 @@ def check(now):
         #     Entladen von selbst meidet. Der Wert ist fachlich falsch und
         #     genau deshalb bewacht: springt er zurück, plant EOS wieder mit
         #     Energie, die nie zurückkommt, und niemand merkt es.
-        ev = ((cfg.get('devices') or {}).get('electric_vehicles') or [{}])[0]
-        eff = ev.get('discharging_efficiency')
+        ev = (geraete((cfg.get('devices') or {}).get('electric_vehicles')) or [{}])[0]
+        # EOS ab 0.4.0 fuehrt den Wert als effective_discharging_efficiency.
+        eff = ev.get('discharging_efficiency', ev.get('effective_discharging_efficiency'))
         if eff is not None and eff > 0.05:
             problems['ev_discharge_freigegeben'] = (
                 f'Auto discharging_efficiency={eff} — EOS darf das Auto wieder '
@@ -330,6 +333,26 @@ def check(now):
                 problems['plan_stale'] = f'Plan ist {age:.1f} h alt.'
     except Exception as exc:
         problems['plan_unreachable'] = f'Plan nicht abrufbar: {exc}'
+
+    # 4b. Plant EOS mit echten Ladeständen? Ab 0.4.0 nimmt es einen SoC nur bis
+    #     `optimization/measurement_max_age_seconds`; fehlt ein frischer Wert,
+    #     plant es das Gerät mit 0 % — ohne Fehler, nur mit einer Warnung in
+    #     der Lösung. Am 18.12.2026 stand die Grenze auf 300 s bei einem
+    #     Schreibtakt von 5 min: jeder Lauf, der ein paar Sekunden später kam,
+    #     ergab einen Plan mit leerem Akku und leerem Auto. Grenze seitdem 900 s.
+    #     Ältere EOS-Versionen kennen den Endpunkt nicht (404) — dann still.
+    try:
+        loesung = get('/v1/energy-management/optimization/solution/OHMRAKEL42') or {}
+        fehlt = sorted({w.get('device_id') or w.get('code') for w in loesung.get('warnings') or []
+                        if str(w.get('code', '')).endswith('_soc_missing')})
+        if fehlt:
+            problems['soc_fehlt'] = (
+                f"EOS plant ohne Ladestand für {', '.join(map(str, fehlt))} und nimmt 0 % an "
+                '(Warnung *_soc_missing in der Lösung). Der Plan ist damit falsch. Prüfen: '
+                'läuft eos-measurements, und ist optimization/measurement_max_age_seconds '
+                'größer als ihr Takt (Soll 900)?')
+    except Exception:
+        pass
 
     # 5. Prognosen. Ohne PV-Prognose gibt es keinen sinnvollen Plan.
     if not series_last('pvforecast_ac_power'):

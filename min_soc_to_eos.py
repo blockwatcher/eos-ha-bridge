@@ -46,6 +46,24 @@ Geschrieben wird nur bei Änderung: jeder Config-Schreibvorgang zieht ein
 Speichern auf Platte nach sich, und ein unveränderter Wert alle 15 Minuten wäre
 nur Verschleiß.
 
+**Abfahrtszeit und Ladebeginn (Trockenlauf seit 2026-12-18).** EOS ab 0.4.0
+kennt beides selbst: `min_soc_deadline_datetime` (bis wann das Ziel erreicht
+sein muss) und `charge_start_datetime` (ab wann das Auto laden kann). Damit
+könnte der Planer übernehmen, was die Nachhol-Regel in ev_executor.py heute
+von Hand macht. Dieses Skript rechnet beide Zeitpunkte bei jedem Lauf aus und
+schreibt sie in `ev-fristen-trockenlauf.jsonl` — an EOS gehen sie nur mit
+`EV_FRISTEN_ARM=1`. Regeln:
+
+    Abfahrt      nächster Morgen 07:00, wenn er Fahrtag oder Wochenende ist
+                 (dieselbe Regel wie `abfahrt()` in ev_executor.py), sonst keine
+    Ladebeginn   Auto nicht angesteckt und es ist vor EV_ANSTECK_H Uhr (18)
+                 → heute EV_ANSTECK_H:00; sonst keiner
+
+Die Ansteckzeit 18 Uhr ist eine Annahme, kein Messwert; das Protokoll hält den
+Ansteck-Zustand je Lauf fest, damit sie sich später daran prüfen lässt.
+Gemessen an der Testinstanz (18.12.2026): verpasst das Auto die Frist, lädt
+EOS danach NICHT weiter. Die Nachhol-Regel bleibt deshalb bestehen.
+
     min_soc_to_eos.py [--dry-run]
 """
 
@@ -58,6 +76,8 @@ import urllib.request
 from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
+
+from eos_schema import eos_pfad
 
 EOS_URL = os.environ.get('EOS_URL', 'http://127.0.0.1:8503').rstrip('/')
 HASS_URL = os.environ['HASS_URL'].rstrip('/')
@@ -116,9 +136,21 @@ EV_CFG = os.environ.get('EOS_EV_CONFIG_PATH', 'devices/electric_vehicles/0').str
 CONFIG_PATH = f'{EV_CFG}/min_soc_percentage'
 MAX_PATH = f'{EV_CFG}/max_soc_percentage'
 
+# Abfahrtszeit und Ladebeginn an EOS geben (ab 0.4.0). Ohne ARM nur Protokoll.
+FRISTEN_ARM = os.environ.get('EV_FRISTEN_ARM', '') == '1'
+FRISTEN_LOG = Path(os.environ.get('EV_FRISTEN_LOG', str(BRIDGE / 'ev-fristen-trockenlauf.jsonl')))
+# Ab dieser Stunde gilt ein nicht angestecktes Auto als wieder da.
+ANSTECK_H = int(os.environ.get('EV_ANSTECK_H', '18'))
+# on = Auto ist angesteckt. Leer = unbekannt, dann wird kein Ladebeginn gesetzt.
+ENT_CAR = os.environ.get('EV_PLUGGED_ENTITY') or (
+    f"binary_sensor.{os.environ['GOE_PREFIX']}_car_0" if os.environ.get('GOE_PREFIX') else '')
+FRIST_FELD = 'min_soc_deadline_datetime'
+START_FELD = 'charge_start_datetime'
 
-def http(method, url, headers=None, body=None):
-    data = json.dumps(body).encode() if body is not None else None
+
+def http(method, url, headers=None, body=None, null=False):
+    # null=True schickt auch `None` als JSON-null (ein Feld in EOS leeren).
+    data = json.dumps(body).encode() if body is not None or null else None
     hdrs = dict(headers or {})
     if data:
         hdrs['Content-Type'] = 'application/json'
@@ -138,10 +170,85 @@ def ha_bool(entity):
 
 
 def current_ev():
-    ev = http('GET', f'{EOS_URL}/v1/config/{EV_CFG}')
+    ev = http('GET', f'{EOS_URL}/v1/config/{eos_pfad(EOS_URL, EV_CFG)}')
     if not isinstance(ev, dict):
         raise RuntimeError(f'kein Auto unter {EV_CFG} in der EOS-Config')
     return ev
+
+
+def fristen_soll(now, faehrt, angesteckt):
+    """(Abfahrt, Ladebeginn) als Zeitpunkte mit Zeitzone oder None.
+
+    now         Ortszeit mit Zeitzone
+    faehrt      True, wenn der maßgebliche Morgen Fahrtag oder Wochenende ist
+    angesteckt  True/False, None = unbekannt (dann kein Ladebeginn: lieber
+                planen, als wäre das Auto da, als eine Sperre raten)
+    """
+    tag = now.date() if now.hour < ABFAHRT_H else now.date() + timedelta(days=1)
+    frist = (datetime(tag.year, tag.month, tag.day, ABFAHRT_H, tzinfo=now.tzinfo)
+             if faehrt else None)
+    start = None
+    if angesteckt is False and now.hour < ANSTECK_H:
+        start = now.replace(hour=ANSTECK_H, minute=0, second=0, microsecond=0)
+        if frist is not None and start >= frist:
+            start = None        # eine Sperre bis nach der Abfahrt ergibt keinen Plan
+    return frist, start
+
+
+def _zeit(wert):
+    """EOS-Zeitangabe als Zeitpunkt mit Zeitzone, None bleibt None."""
+    if not wert:
+        return None
+    t = datetime.fromisoformat(str(wert).replace('Z', '+00:00'))
+    return t if t.tzinfo else t.astimezone()
+
+
+def fristen_lauf(now, faehrt, ev, ziel, dry_run):
+    """Abfahrt und Ladebeginn ausrechnen, protokollieren und (nur scharf) setzen.
+
+    Scheitert hier etwas, bleibt das Ladeziel davon unberührt: Rückgabe ist nur
+    ein Text für die Ausgabe.
+    """
+    try:
+        try:
+            angesteckt = ha_bool(ENT_CAR)[0] if ENT_CAR else None
+        except Exception:
+            angesteckt = None
+        frist, start = fristen_soll(now.astimezone(), faehrt, angesteckt)
+        kann = FRIST_FELD in ev and START_FELD in ev      # EOS ab 0.4.0
+        ist_frist, ist_start = _zeit(ev.get(FRIST_FELD)), _zeit(ev.get(START_FELD))
+        aendern = [(feld, soll) for feld, soll, ist in
+                   ((FRIST_FELD, frist, ist_frist), (START_FELD, start, ist_start))
+                   if soll != ist]
+        scharf = FRISTEN_ARM and kann and not dry_run
+        satz = {'ts': now.astimezone().isoformat(timespec='seconds'),
+                'modus': 'scharf' if scharf else 'trocken',
+                'angesteckt': angesteckt, 'faehrt': faehrt, 'ziel': ziel,
+                'abfahrt': frist.isoformat() if frist else None,
+                'ladebeginn': start.isoformat() if start else None,
+                'eos_abfahrt': ist_frist.isoformat() if ist_frist else None,
+                'eos_ladebeginn': ist_start.isoformat() if ist_start else None,
+                'eos_kann': kann}
+        if scharf and aendern:
+            for feld, soll in aendern:
+                pfad = eos_pfad(EOS_URL, f'{EV_CFG}/{feld}')
+                http('PUT', f'{EOS_URL}/v1/config/{pfad}',
+                     body=soll.isoformat() if soll else None, null=True)
+            http('PUT', f'{EOS_URL}/v1/config/file')
+            satz['gesetzt'] = [feld for feld, _ in aendern]
+        if not dry_run:
+            with FRISTEN_LOG.open('a', encoding='utf-8') as f:
+                f.write(json.dumps(satz, ensure_ascii=False) + '\n')
+        text = (f"Abfahrt {frist:%a %H:%M}" if frist else 'keine Abfahrt') + ', ' + \
+               (f"Ladebeginn {start:%H:%M}" if start else 'kein Ladebeginn') + \
+               f" (angesteckt: {'?' if angesteckt is None else 'ja' if angesteckt else 'nein'})"
+        if not kann:
+            return f'Fristen [EOS kennt die Felder nicht]: {text}'
+        if scharf:
+            return f"Fristen: {text}" + (' — gesetzt' if aendern else ' — unverändert')
+        return f"Fristen [Trockenlauf]: würde setzen: {text}"
+    except Exception as exc:                                 # noqa: BLE001
+        return f'Fristen nicht berechnet ({type(exc).__name__}: {exc})'
 
 
 def override_aktiv():
@@ -451,6 +558,8 @@ def main():
     ev = current_ev()
     ist, ist_max, device = (ev.get('min_soc_percentage'), ev.get('max_soc_percentage'),
                             ev.get('device_id'))
+    kopf += '\n  ' + fristen_lauf(now, bool(fahrtag) or tag.weekday() >= 5, ev, ziel,
+                                  args.dry_run)
 
     if ist == ziel and ist_max == max_ziel:
         print(f'  {kopf}\n  min_soc bleibt bei {ist} %, max_soc bei {ist_max} % ({device})')
@@ -467,7 +576,7 @@ def main():
     if max_ziel < (ist_max or 0):
         schritte.reverse()
     for pfad, wert in schritte:
-        http('PUT', f'{EOS_URL}/v1/config/{pfad}', body=wert)
+        http('PUT', f'{EOS_URL}/v1/config/{eos_pfad(EOS_URL, pfad)}', body=wert)
     http('PUT', f'{EOS_URL}/v1/config/file')      # sonst nur im Speicher
 
     ev = current_ev()

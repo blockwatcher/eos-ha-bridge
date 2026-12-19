@@ -39,10 +39,12 @@ Die Datei liegt unter `OVERRIDE_INTENT`. Alle Zeiten sind ISO 8601 mit Zeitzone.
 |---|---|
 | `ziel` | freier Text, erscheint in Protokoll und Meldung |
 | `gueltig_bis` | Verfallszeit, Pflicht. Wird auf höchstens 12 Stunden ab Beginn gekappt. |
-| `eos` | Config-Pfade unter `/v1/config/` mit Zahlenwert |
+| `eos` | Config-Pfade unter `/v1/config/` mit Zahlenwert. Das Gerät darf per Index (`devices/batteries/0/…`) oder per ID (`devices/batteries/<device_id>/…`) genannt sein. |
 | `ziel_pruefung` | optional: ist der Messwert (`ev_soc` oder `akku_soc`) erreicht, endet die Absicht vorzeitig |
 
 Erlaubt sind für Auto und Hausakku je `min_soc_percentage`, `max_soc_percentage` und `max_charge_power_w`. Die Grenzen stehen in `ERLAUBTE_PFADE`. Die Untergrenze für den Mindestladestand des Hausakkus ist die eigentliche Sicherung: anheben ist harmlos, absenken wäre der gefährliche Weg.
+
+Eine Absicht ist für Stunden gedacht, nicht für eine Saison: Nach höchstens 12 Stunden stellt der Executor den alten Wert wieder her. Dauerhafte Vorgaben wie eine Winterreserve gehören fest in die EOS-Config und in den Executor, siehe [geraete-e3dc.md](geraete-e3dc.md).
 
 ### Ladeauftrag: überstimmt EOS an der Wallbox
 

@@ -38,11 +38,19 @@ ENT_PREIS = os.environ.get('PRICE_ENTITY', 'sensor.electricity_price')   # EUR/k
 ENT_LADEZIEL = 'sensor.eos_auto_ladeziel'
 ENT_WALLBOX_W = os.environ.get('EV_POWER_ENTITY', f'sensor.{GOE}_nrg_11')
 ENT_AUTO_DA = f'binary_sensor.{GOE}_car_0'
+ENT_AUTO_ONLINE = os.environ.get('EV_ONLINE_ENTITY', 'binary_sensor.ev_online')
 
 # Plan aus sensor.eos_plan, Attribut `stunden` (ts, preis_ct, akku_soc, auto_soc …).
 def plan_reihe(feld):
     return ("const h = entity.attributes.stunden || [];\n"
             f"return h.map(r => [new Date(r.ts).getTime(), r.{feld}]);")
+
+# Winterreserve des Hausakkus als waagerechte Linie; ausserhalb der Reserve-
+# Monate ist das Attribut leer und die Reihe hat keine Punkte.
+RESERVE_REIHE = ("const h = entity.attributes.stunden || [], r = entity.attributes.akku_reserve;\n"
+                 "if (r == null || !h.length) return [];\n"
+                 "const t0 = new Date(h[0].ts).getTime(), t1 = new Date(h[h.length - 1].ts).getTime() + 3600000;\n"
+                 "return [[t0, r], [t1, r]];")
 
 APEX_PLAN = {
     'type': 'custom:apexcharts-card',
@@ -64,6 +72,8 @@ APEX_PLAN = {
          'color': '#1e88e5', 'stroke_width': 3, 'curve': 'stepline', 'data_generator': plan_reihe('akku_soc')},
         {'entity': 'sensor.eos_plan', 'name': f'{AUTO} (Plan)', 'type': 'line', 'yaxis_id': 'soc',
          'color': '#8e24aa', 'stroke_width': 3, 'curve': 'stepline', 'data_generator': plan_reihe('auto_soc')},
+        {'entity': 'sensor.eos_plan', 'name': 'Akku-Reserve', 'type': 'line', 'yaxis_id': 'soc',
+         'color': '#1e88e5', 'stroke_width': 1, 'opacity': 0.6, 'data_generator': RESERVE_REIHE},
     ],
 }
 
@@ -92,11 +102,13 @@ APEX_RUECK = {
 
 STATUS = """## 🤖 EOS-Planung
 {% set an = is_state('binary_sensor.eos_steuerung','on') %}
+{# Alter des Auto-Ladestands: `last_seen` kommt von tibber_ev_to_ha.py und läuft mit dem Wert mit. Ist das Auto offline, bleibt beides stehen und der angezeigte Ladestand ist alt. #}
+{% set fu = state_attr('@AUTO_SOC@','last_seen') | as_datetime(none) %}{% set fa = ((now() - fu).total_seconds() / 60) | int if fu else none %}{% set auto_stand = '' if fa is none or fa < 30 else (', Stand ' ~ (fu | as_local).strftime('%H:%M' if fa < 1440 else '%d.%m. %H:%M') ~ ' — vor ' ~ ((fa // 60) ~ ' h ' if fa >= 60 else '') ~ (fa % 60) ~ ' min' ~ (', Auto offline' if is_state('@AUTO_ONLINE@','off') else '')) %}
 **{{ '🟢 EOS steuert Akku und Auto' if an else '⚪ EOS steuert gerade nicht' }}**{% if state_attr('binary_sensor.eos_steuerung','pausiert') %} — ⏸️ pausiert{% endif %}
 
 {% if is_state('binary_sensor.eos_ladeauftrag','on') %}{% set a = 'binary_sensor.eos_ladeauftrag' %}
 > ### ⚡ Ladeauftrag überstimmt EOS
-> **@AUTO@ {{ state_attr(a,'art') }} auf {{ state_attr(a,'ziel_soc') }} %** — jetzt {{ states('@AUTO_SOC@') }} %{% if state_attr(a,'fehlt_kwh') %}, es fehlen {{ state_attr(a,'fehlt_kwh') }} kWh{% endif %}
+> **@AUTO@ {{ state_attr(a,'art') }} auf {{ state_attr(a,'ziel_soc') }} %** — jetzt {{ states('@AUTO_SOC@') }} %{{ auto_stand }}{% if state_attr(a,'fehlt_kwh') %}, es fehlen {{ state_attr(a,'fehlt_kwh') }} kWh{% endif %}
 > {{ '🚗⚡ lädt jetzt' if state_attr(a,'laedt_jetzt') else ('✅ Ziel erreicht' if state_attr(a,'erfuellt') else '⏳ wartet') }} · {{ state_attr(a,'grund') }}{% if state_attr(a,'stunden') %}
 > Ladestunden: {{ state_attr(a,'stunden') }}{% endif %}
 {% if is_state('@AUTO_DA@','off') %}> ⚠️ Auto ist nicht angesteckt — der Auftrag greift erst beim Anstecken.
@@ -104,8 +116,8 @@ STATUS = """## 🤖 EOS-Planung
 {% endif %}
 | | jetzt | warum |
 |:--|:--|:--|
-| 🔋 Hausakku | **{{ states('sensor.eos_akku_modus') }}** ({{ states('@AKKU_SOC@') }} %) | {{ state_attr('sensor.eos_akku_modus','grund') }} |
-| 🚗 Wallbox | **{{ states('sensor.eos_auto_modus') }}** (@AUTO@ {{ states('@AUTO_SOC@') }} %) | {{ state_attr('sensor.eos_auto_modus','grund') }} |
+| 🔋 Hausakku | **{{ states('sensor.eos_akku_modus') }}** ({{ states('@AKKU_SOC@') }} %{% set res = state_attr('sensor.eos_akku_modus','reserve') %}{% if res is not none %}, Winterreserve {{ res }} %{{ ' — wird aufgefüllt' if states('@AKKU_SOC@') | float(100) < res }}{% endif %}) | {{ state_attr('sensor.eos_akku_modus','grund') }} |
+| 🚗 Wallbox | **{{ states('sensor.eos_auto_modus') }}** (@AUTO@ {{ states('@AUTO_SOC@') }} %{{ auto_stand }}) | {{ state_attr('sensor.eos_auto_modus','grund') }} |
 | 🎯 Ladeziel @AUTO@ | **{{ states('@LADEZIEL@') }} %** | {{ state_attr('@LADEZIEL@','grund') }} |
 
 Netzkosten laut Plan, nächste 24 h: **{{ states('sensor.eos_kosten_24h') }} €** · Strompreis jetzt **{{ (states('@PREIS@')|float(0)*100)|round(1) }} ct**
@@ -131,6 +143,9 @@ HILFE = """### Was die Akku-Modi heißen
 
 Solange das Auto lädt, entlädt der Hausakku nie.
 
+### Winterreserve
+Ist eine Reserve eingestellt (`BATTERY_RESERVE_SOC`, z. B. 20 % von November bis Februar), bleibt der Hausakku in diesen Monaten darüber (Linie im Plan-Diagramm). An der Grenze entlädt er nicht weiter und lädt in günstigen Stunden aus dem Netz nach.
+
 ### Ladeauftrag
 Ein Ladeauftrag (*„Auto sofort auf 80 %“* oder *„bis 6 Uhr auf 80 %“*) lässt die Wallbox laden, auch wenn EOS es anders plant. Mit Uhrzeit in den billigsten Stunden davor. Gesetzt wird er über die Absichtsdatei, von Hand oder durch einen Agenten.
 
@@ -142,7 +157,7 @@ Die Pausendatei anlegen — dann regeln Speicher und Wallbox wieder selbst. Acht
 def fuelle(vorlage):
     """Setzt die Entitätsnamen in eine Vorlage ein. Platzhalter mit @, weil die
     Vorlagen selbst geschweifte Klammern für Home Assistant enthalten."""
-    for name, wert in (('AUTO_SOC', ENT_AUTO_SOC), ('AUTO_DA', ENT_AUTO_DA), ('AKKU_SOC', ENT_AKKU_SOC),
+    for name, wert in (('AUTO_SOC', ENT_AUTO_SOC), ('AUTO_DA', ENT_AUTO_DA), ('AUTO_ONLINE', ENT_AUTO_ONLINE), ('AKKU_SOC', ENT_AKKU_SOC),
                        ('LADEZIEL', ENT_LADEZIEL), ('PREIS', ENT_PREIS), ('AUTO', AUTO)):
         vorlage = vorlage.replace(f'@{name}@', wert)
     return vorlage

@@ -49,3 +49,12 @@ Weitere Eigenschaften:
 - **Fehlt der Fahrtag-Sensor, bleibt alles, wie es ist.** Nach einem Neustart von Home Assistant ist das der Normalfall und kein Fehler.
 
 `--dry-run` zeigt, was gesetzt würde, mit der Bewertung jedes Tages.
+
+## Abfahrtszeit und Ladebeginn (EOS ab 0.4, Trockenlauf)
+
+EOS 0.4 kennt zwei Felder, die das Fahrmuster genauer abbilden als der Mindestladestand allein:
+
+- `min_soc_deadline_datetime`: bis wann der Mindestladestand erreicht sein muss. Das Skript setzt die nächste Abfahrt (`EV_DEPARTURE_HOUR`), wenn der maßgebliche Morgen ein Fahrtag oder Wochenende ist.
+- `charge_start_datetime`: ab wann überhaupt geladen werden kann. Ist das Auto nicht angesteckt (`EV_PLUGGED_ENTITY`), setzt das Skript die Stunde `EV_ANSTECK_H` (Standard 18), damit EOS keine Ladestunden plant, in denen das Auto weg ist.
+
+Ohne `EV_FRISTEN_ARM=1` wird nur protokolliert, was gesetzt würde (`ev-fristen-trockenlauf.jsonl`). Scharf ist das bisher nur an einer Testinstanz geprüft. Zu beachten: Nach einer verpassten Frist lädt EOS nicht weiter und meldet `vehicle_target_unreachable`.

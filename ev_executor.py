@@ -35,6 +35,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from eos_schema import eos_pfad
+
 EOS_URL = os.environ.get('EOS_URL', 'http://127.0.0.1:8503').rstrip('/')
 HASS_URL = os.environ.get('HASS_URL', '').rstrip('/')
 ARMED = os.environ.get('EV_EXECUTOR_ARM', '') == '1'
@@ -46,8 +48,11 @@ PAUSE_FILE = Path(os.environ.get('EOS_PAUSE_FILE', str(BRIDGE / 'eos-steuerung-p
 
 # Geraete-ID des Autos in der EOS-Config (devices.electric_vehicles[].device_id).
 ACTUATOR = os.environ.get('EOS_EV_ID', 'ev')
-# Config-Pfad des Autos in EOS. Bis 0.3 per Index, ab 0.4 per Geraete-ID.
+# Config-Pfad des Autos in EOS, per Index oder per Geraete-ID. eos_pfad()
+# uebersetzt ihn fuer die laufende EOS-Version (ab 0.4.0 Geraete nach ID).
 EV_CFG = os.environ.get('EOS_EV_CONFIG_PATH', 'devices/electric_vehicles/0').strip('/')
+EV_MIN_PFAD = f'{EV_CFG}/min_soc_percentage'
+EV_MAX_PFAD = f'{EV_CFG}/max_soc_percentage'
 # Aelter als das, und der Plan gilt als unbrauchbar. EOS rechnet alle 5 min neu;
 # 30 min heisst also, dass sechs Laeufe ausgefallen sind.
 MAX_PLAN_ALTER_MIN = 30
@@ -228,7 +233,7 @@ def nachholen(plan: dict, now: datetime, satz: dict):
         return None
     try:
         soc = float(ha_get(ENT_SOC))
-        ziel = float(_req(f'{EOS_URL}/v1/config/{EV_CFG}/min_soc_percentage'))
+        ziel = float(_req(f'{EOS_URL}/v1/config/' + eos_pfad(EOS_URL, EV_MIN_PFAD)))
     except (TypeError, ValueError, OSError):
         return None
     if soc >= ziel:
@@ -387,7 +392,7 @@ def main() -> int:
             # 01.11.2026: Plan "laden" 15–23 Uhr bei 79 % und Ziel 80 %.
             try:
                 soc = float(ha_get(ENT_SOC))
-                max_soc = float(_req(f'{EOS_URL}/v1/config/{EV_CFG}/max_soc_percentage'))
+                max_soc = float(_req(f'{EOS_URL}/v1/config/' + eos_pfad(EOS_URL, EV_MAX_PFAD)))
                 satz['max_soc'] = {'soc': soc, 'max': max_soc}
                 if soc >= max_soc - 1:
                     frc, amp, grund = '1', None, f'Ziel erreicht ({soc:.0f} % ≥ {max_soc:.0f} %) — Laden aus'

@@ -84,6 +84,15 @@ MAX_PLAN_ALTER_MIN = 30
 MAX_CHARGE_W = int(os.environ.get('BATTERY_MAX_CHARGE_W', '4500'))   # sensor.<praefix>_system_maximum_charge
 MIN_CHARGE_W = 500
 SOC_VOLL = 98                # darueber kein Netzladen mehr
+# Reserve (z. B. fuer den Winter): bei diesem Ladestand endet das Entladen, PV-
+# Ueberschuss laedt weiter. 0 = aus. Die Untergrenze in EOS (`min_soc_percentage`)
+# gilt nur fuer den Plan — im Normalbetrieb entlaedt der e3dc bis zu seiner
+# eigenen Grenze (gemessen 19.12.2026: 4 % bei min_soc 10). Dieselben Werte
+# gehoeren in die EOS-Config (`reserve_soc_percentage`,
+# `reserve_soc_time_windows`, ab 0.4.1), damit der Plan dazu passt und EOS die
+# Reserve in guenstigen Stunden nachlaedt. Siehe docs/geraete-e3dc.md.
+RESERVE_SOC = float(os.environ.get('BATTERY_RESERVE_SOC', '0') or 0)
+RESERVE_MONATE = {int(m) for m in os.environ.get('BATTERY_RESERVE_MONTHS', '11,12,1,2').split(',') if m.strip()}
 RUNDLAUF = float(os.environ.get('BATTERY_ROUNDTRIP', '0.85'))
 MARGE_EUR_KWH = float(os.environ.get('BATTERY_MARGIN', '0.02'))
 
@@ -231,7 +240,24 @@ def halten(ist: dict, ist_mode: str | None) -> tuple[str, str]:
     return (NORMAL, 'PV deckt das Haus') if pv - haus > EXPORT_KW else (IDLE, 'PV deckt das Haus nicht')
 
 
+def reserve_gilt(now: datetime) -> bool:
+    return RESERVE_SOC > 0 and now.astimezone().month in RESERVE_MONATE
+
+
 def entscheide(a, ist: dict, now: datetime, satz: dict) -> tuple[str, int | None, str]:
+    """Plan umsetzen, aber an der Winterreserve nicht weiter entladen."""
+    mode, watt, grund = _nach_plan(a, ist, now, satz)
+    soc = num(ist.get('soc'))
+    if mode == NORMAL and soc is not None and soc <= RESERVE_SOC and reserve_gilt(now):
+        # NORMAL hiesse: der e3dc darf entladen. `halten` ist auf seinem eigenen
+        # Ergebnis stabil, ein schon gehaltener Zustand aendert sich hier nicht.
+        mode, warum = halten(ist, ist.get('mode'))
+        satz['reserve'] = {'soc': soc, 'grenze': RESERVE_SOC}
+        grund = f'{grund} — Winterreserve ({soc:.0f} % ≤ {RESERVE_SOC:.0f} %), halten: {warum}'
+    return mode, watt, grund
+
+
+def _nach_plan(a, ist: dict, now: datetime, satz: dict) -> tuple[str, int | None, str]:
     ist_mode = ist.get('mode')
     ev_w = num(ist.get('goe_w')) or 0.0
     soc = num(ist.get('soc'))
@@ -248,6 +274,12 @@ def entscheide(a, ist: dict, now: datetime, satz: dict) -> tuple[str, int | None
         satz['preis'] = {'jetzt': p_jetzt, 'max_24h': p_max}
         if soc is not None and soc >= SOC_VOLL:
             return NORMAL, None, f'EOS: {m}, aber Akku voll ({soc:.0f} %)'
+        if soc is not None and soc < RESERVE_SOC and reserve_gilt(now):
+            # Die Reserve soll da sein, nicht sich rechnen: EOS hat die
+            # guenstigste Stunde dafuer schon gewaehlt.
+            watt = max(MIN_CHARGE_W, min(MAX_CHARGE_W, watt))
+            return CHARGE, watt, (f'EOS: {m} (Faktor {faktor:.2f}) → Netzladen {watt} W '
+                                  f'fuer die Winterreserve ({soc:.0f} % < {RESERVE_SOC:.0f} %)')
         if p_jetzt is None or p_max is None:
             m_ersatz = 'Preise unbekannt'
         elif p_jetzt > p_max * RUNDLAUF - MARGE_EUR_KWH:
